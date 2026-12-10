@@ -126,7 +126,7 @@ The uploaded file itself is not stored.
 - The tools are defined once and used by both `pro` and `api`.
 - `ANTHROPIC_API_KEY` must not be set in `pro` mode, or the SDK would bill the API instead.
 - `api` mode is tested with fake API responses only. No real API calls are made until I switch it on.
-- The model name is set in `.env` as `AI_MODEL`. If it is not set, `claude-opus-5-5`.
+- The model name is set in `.env` as `AI_MODEL`. If it is not set, `claude-sonnet-5-5`.
 - The agent can use only its own read-only tools: no files, Terminal or web.
 - It works only through tools: code functions that read the results from the database and the rule definitions in section 3. For example:
   - summary per rule (result and counts)

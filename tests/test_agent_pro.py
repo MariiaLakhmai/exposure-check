@@ -79,7 +79,7 @@ def test_claude_gets_only_our_tools(toolbox, monkeypatch):
         "mcp__checks__get_rule_definition",
     ]
     assert options.system_prompt == SYSTEM
-    assert options.model == "claude-opus-5-5"
+    assert options.model == "claude-sonnet-5-5"
 
 
 def test_tools_read_the_results_and_are_logged(toolbox):
@@ -146,7 +146,7 @@ def test_model_is_the_one_named_in_claudes_message(toolbox, monkeypatch):
         AssistantMessage(content=[], model="claude-model-that-replied"),
         result("Fine."),
     )
-    assert load_settings().model == "claude-opus-5-5"
+    assert load_settings().model == "claude-sonnet-5-5"
     assert write_report(toolbox, load_settings()).model == "claude-model-that-replied"
 
 
