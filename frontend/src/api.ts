@@ -44,3 +44,15 @@ export function createUpload(source: { sample: string } | { file: File }) {
 }
 
 export const getResults = (id: number) => request<RuleSummary[]>(`/uploads/${id}/results`)
+
+export interface AffectedRow {
+  field: string
+  row: number | null
+  line: number | null // only for a file that cannot be read (FL01)
+  result: Outcome
+  value: string
+  message: string
+}
+
+export const getAffectedRows = (id: number, ruleId: string) =>
+  request<AffectedRow[]>(`/uploads/${id}/results/${ruleId}`)

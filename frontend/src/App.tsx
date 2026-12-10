@@ -54,7 +54,7 @@ export function App() {
                 : `${checked.upload.row_count} rows`}
             </p>
           </div>
-          <RuleResults rules={checked.rules} />
+          <RuleResults uploadId={checked.upload.upload_id} rules={checked.rules} />
         </div>
       )}
     </main>

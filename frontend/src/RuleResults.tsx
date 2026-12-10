@@ -1,12 +1,17 @@
+import { Fragment, useState } from 'react'
+import { AffectedRows } from './AffectedRows'
 import type { Outcome, RuleSummary } from './api'
 import { ResultBadge } from './ResultBadge'
 
 const COUNTS: Outcome[] = ['Failed', 'Not run', 'Not applicable', 'Passed']
 
-export function RuleResults({ rules }: { rules: RuleSummary[] }) {
+export function RuleResults({ uploadId, rules }: { uploadId: number; rules: RuleSummary[] }) {
+  const [open, setOpen] = useState('') // the rule whose rows are showing
+
   return (
     <section className="card">
       <h2>Rule results</h2>
+      <p className="intro">Click a rule to see the affected rows.</p>
       <div className="table-scroll">
         <table aria-label="Rule results">
           <thead>
@@ -24,23 +29,40 @@ export function RuleResults({ rules }: { rules: RuleSummary[] }) {
           </thead>
           <tbody>
             {rules.map((rule) => (
-              <tr key={rule.rule_id} data-testid={`rule-${rule.rule_id}`}>
-                <td>{rule.rule_id}</td>
-                <td data-testid="result">
-                  <ResultBadge result={rule.result} />
-                </td>
-                <td data-testid="severity">{rule.severity}</td>
-                {COUNTS.map((name) => (
-                  <td key={name} className="number" data-testid={`count-${name}`}>
-                    {rule.counts[name]}
+              <Fragment key={rule.rule_id}>
+                <tr
+                  className="rule"
+                  data-testid={`rule-${rule.rule_id}`}
+                  onClick={() => setOpen(open === rule.rule_id ? '' : rule.rule_id)}
+                >
+                  <td>
+                    <button type="button" aria-expanded={open === rule.rule_id}>
+                      {open === rule.rule_id ? '▾' : '▸'} {rule.rule_id}
+                    </button>
                   </td>
-                ))}
-                <td data-testid="messages">
-                  {rule.messages.map((message) => (
-                    <div key={message}>{message}</div>
+                  <td data-testid="result">
+                    <ResultBadge result={rule.result} />
+                  </td>
+                  <td data-testid="severity">{rule.severity}</td>
+                  {COUNTS.map((name) => (
+                    <td key={name} className="number" data-testid={`count-${name}`}>
+                      {rule.counts[name]}
+                    </td>
                   ))}
-                </td>
-              </tr>
+                  <td data-testid="messages">
+                    {rule.messages.map((message) => (
+                      <div key={message}>{message}</div>
+                    ))}
+                  </td>
+                </tr>
+                {open === rule.rule_id && (
+                  <tr className="affected" data-testid={`affected-${rule.rule_id}`}>
+                    <td colSpan={COUNTS.length + 4}>
+                      <AffectedRows uploadId={uploadId} ruleId={rule.rule_id} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
         </table>
