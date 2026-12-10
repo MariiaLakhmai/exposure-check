@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getAffectedRows, type AffectedRow } from './api'
+import { getAffectedRows, type AffectedRow, type RuleSummary } from './api'
 import { ResultBadge } from './ResultBadge'
 
 // The value exactly as it is in the file. Spaces are kept so they can be seen.
@@ -9,7 +9,8 @@ function Value({ line }: { line: AffectedRow }) {
   return <>—</>
 }
 
-export function AffectedRows({ uploadId, ruleId }: { uploadId: number; ruleId: string }) {
+export function AffectedRows({ uploadId, rule }: { uploadId: number; rule: RuleSummary }) {
+  const ruleId = rule.rule_id
   const [lines, setLines] = useState<AffectedRow[] | null>(null)
   const [error, setError] = useState('')
 
@@ -25,6 +26,7 @@ export function AffectedRows({ uploadId, ruleId }: { uploadId: number; ruleId: s
     <table aria-label={`Affected rows for ${ruleId}`}>
       <thead>
         <tr>
+          <th>Rule</th>
           <th>Row</th>
           <th>Field</th>
           <th>Value</th>
@@ -35,6 +37,9 @@ export function AffectedRows({ uploadId, ruleId }: { uploadId: number; ruleId: s
       <tbody>
         {lines.map((line, index) => (
           <tr key={index} data-testid="affected-row">
+            <td>
+              {rule.rule_id} {rule.rule_name}
+            </td>
             <td>{line.row ?? (line.line === null ? '—' : `Line ${line.line}`)}</td>
             <td>{line.field || '—'}</td>
             <td>

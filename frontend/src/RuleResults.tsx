@@ -37,7 +37,7 @@ export function RuleResults({ uploadId, rules }: { uploadId: number; rules: Rule
                 >
                   <td>
                     <button type="button" aria-expanded={open === rule.rule_id}>
-                      {open === rule.rule_id ? '▾' : '▸'} {rule.rule_id}
+                      {open === rule.rule_id ? '▾' : '▸'} {rule.rule_id} {rule.rule_name}
                     </button>
                   </td>
                   <td data-testid="result">
@@ -58,7 +58,7 @@ export function RuleResults({ uploadId, rules }: { uploadId: number; rules: Rule
                 {open === rule.rule_id && (
                   <tr className="affected" data-testid={`affected-${rule.rule_id}`}>
                     <td colSpan={COUNTS.length + 4}>
-                      <AffectedRows uploadId={uploadId} ruleId={rule.rule_id} />
+                      <AffectedRows uploadId={uploadId} rule={rule} />
                     </td>
                   </tr>
                 )}

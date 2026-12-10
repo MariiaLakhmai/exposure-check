@@ -1,7 +1,7 @@
 """GET /uploads/{id}/results"""
 
 import pytest
-from helpers import ALL_FILES, expected_by_file, run_file, upload_sample
+from helpers import ALL_FILES, expected_by_file, rule_names, run_file, upload_sample
 
 from exposure_check.results import summarise
 from exposure_check.rules import RULES
@@ -29,6 +29,12 @@ def test_each_line_has_severity_counts_and_messages(client):
     sf05 = next(line for line in lines if line["rule_id"] == "SF05")
     assert sf05["counts"]["Failed"] == 4
     assert sf05["counts"]["Not run"] == 4
+
+
+def test_each_line_has_the_rule_name_from_the_requirements(client):
+    upload_id = upload_sample(client, "loc_clean.csv")
+    lines = client.get(f"/uploads/{upload_id}/results").json()
+    assert {line["rule_id"]: line["rule_name"] for line in lines} == rule_names()
 
 
 def test_each_upload_has_its_own_results(client):

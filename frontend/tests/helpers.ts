@@ -8,6 +8,14 @@ export const ALL_FILES = readdirSync(TESTDATA)
   .filter((name) => name.endsWith('.csv'))
   .sort()
 
+/** [rule ID, name] from the Defect column in section 3 of the requirements. */
+export const RULE_NAMES = [
+  ...readFileSync(new URL('../docs/requirements/F3-slice1.md', TESTDATA), 'utf-8')
+    .split('## 3. Rules in this slice')[1]
+    .split('\n## ')[0]
+    .matchAll(/^\| ((?:FL|SF)\w+) \| ([^|]+?) \|/gm),
+].map((m) => [m[1], m[2]])
+
 export interface Expected {
   ruleId: string
   result: 'Passed' | 'Failed' | 'Not run'

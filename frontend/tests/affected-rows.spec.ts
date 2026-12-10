@@ -11,8 +11,8 @@ async function openRule(page: Page, ruleId: string) {
   ).toBeVisible()
   const lines = []
   for (const row of await panel.getByTestId('affected-row').all()) {
-    const [where, field, value, result, message] = await row.getByRole('cell').allInnerTexts()
-    lines.push({ where, field, value, result, message })
+    const [rule, where, field, value, result, message] = await row.getByRole('cell').allInnerTexts()
+    lines.push({ rule, where, field, value, result, message })
   }
   return lines
 }
@@ -49,6 +49,12 @@ test('shows the value exactly as it is in the file', async ({ page }) => {
   await checkSample(page, 'loc_row_errors.csv')
   const lines = await openRule(page, 'SF04')
   expect(lines.map((l) => [l.where, l.field, l.value])).toContainEqual(['5', 'BuildingTIV', '£260000'])
+})
+
+test('every affected row shows the rule ID and name', async ({ page }) => {
+  await checkSample(page, 'loc_row_errors.csv')
+  const lines = await openRule(page, 'SF04')
+  expect(lines.map((l) => l.rule)).toEqual(Array(4).fill('SF04 Wrong data type'))
 })
 
 test('clicking the rule again hides its rows', async ({ page }) => {

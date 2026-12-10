@@ -63,7 +63,8 @@ th { font-size: 0.8rem; color: #566074; }
 
 .rule { cursor: pointer; }
 .rule:hover { background: #f2f5fc; }
-.rule button { background: none; border: 0; padding: 0; color: #1f4fbf; font-weight: 600; white-space: nowrap; }
+.rule button { background: none; border: 0; padding: 0; color: #1f4fbf; font-weight: 600; text-align: left; }
+.rule > td:first-child { min-width: 13rem; }
 
 .result { white-space: nowrap; border-radius: 999px; padding: 0.05rem 0.55rem; font-weight: 600; font-size: 0.85rem; }
 .result.failed { background: #fde4e4; color: #96151a; }

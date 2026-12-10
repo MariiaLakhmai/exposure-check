@@ -1,7 +1,7 @@
 // Section 9: choosing or uploading a file shows one line per rule.
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
-import { ALL_FILES, checkSample, expectedFor } from './helpers'
+import { ALL_FILES, checkSample, expectedFor, RULE_NAMES } from './helpers'
 
 for (const file of ALL_FILES) {
   test(`rule results match the answer key: ${file}`, async ({ page }) => {
@@ -30,6 +30,16 @@ test('each line shows severity, the four counts and the message', async ({ page 
   await expect(line.getByTestId('messages')).toContainText(
     'Not run on 4 values in BuildingTIV, ContentsTIV, OtherTIV, YearBuilt: blocked by SF04 (Wrong data type)',
   )
+})
+
+test('every rule is listed with its ID and name', async ({ page }) => {
+  await checkSample(page, 'loc_row_errors.csv')
+  expect(RULE_NAMES).toHaveLength(10)
+  for (const [id, name] of RULE_NAMES) {
+    await expect(page.getByTestId(`rule-${id}`).getByRole('cell').first()).toContainText(
+      `${id} ${name}`,
+    )
+  }
 })
 
 test('uploading a file runs the checks straight away', async ({ page }) => {

@@ -16,6 +16,14 @@ def run_file(name: str):
     return run_checks(name, (TESTDATA / name).read_bytes())
 
 
+def rule_names() -> dict[str, str]:
+    """Rule ID -> the Defect column in section 3 of the requirements."""
+    requirements = TESTDATA.parent / "docs" / "requirements" / "F3-slice1.md"
+    section = requirements.read_text(encoding="utf-8").split("## 3. Rules in this slice")[1]
+    table = section.split("\n## ")[0]
+    return dict(re.findall(r"^\| ((?:FL|SF)\w+) \| ([^|]+?) \|", table, re.MULTILINE))
+
+
 def upload_sample(client, file_name: str) -> int:
     """Choose a sample file through the API and return the upload ID."""
     return client.post("/uploads", data={"sample": file_name}).json()["upload_id"]
