@@ -1,9 +1,17 @@
 """Step 1 as a whole: the results table, and the "done when" in section 13."""
 
+import re
 from dataclasses import fields
 
 import pytest
-from helpers import ALL_FILES, TESTDATA, expected_by_file, planted_errors, run_file
+from helpers import (
+    ALL_FILES,
+    ANSWER_KEY,
+    TESTDATA,
+    expected_by_file,
+    planted_errors,
+    run_file,
+)
 
 from exposure_check import main
 from exposure_check.results import FAILED, Result
@@ -50,3 +58,19 @@ def test_command_prints_one_line_per_rule(capsys):
     for rule_id in RULES:
         assert sum(line.startswith(f"{rule_id} ") for line in lines) == 1
     assert any(line.startswith("SF05 ") and "Failed" in line for line in lines)
+
+
+def test_blank_optional_values_are_not_applicable():
+    table = r"^\| (\S+\.csv) \| (\d+) \| ([A-Za-z]+) \| (SF\w+(?:, SF\w+)*) \|$"
+    expected = {
+        (name, int(row), field, rule)
+        for name, row, field, rules in re.findall(table, ANSWER_KEY, re.MULTILINE)
+        for rule in rules.split(", ")
+    }
+    found = {
+        ("loc_blank_optional.csv", r.row, r.field, r.rule_id)
+        for r in run_file("loc_blank_optional.csv")
+        if r.result == "Not applicable"
+    }
+    assert expected
+    assert found == expected

@@ -55,6 +55,16 @@ FL01, FL02, FL04 and SF01 should pass on this file.
 | loc_null_and_na.csv | 1 | 2 | LocCurrency | SF02 | `NULL` | NULL counts as blank |
 | loc_null_and_na.csv | 2 | 3 | LocNumber | SF02 | `null` | NULL counts as blank, in any capitals |
 
+## loc_blank_optional.csv
+
+3 rows. One optional value is blank in each. A blank optional value is not an error: the checks on it show Not applicable.
+
+| File | Row | Field | Not applicable for |
+|---|---|---|---|
+| loc_blank_optional.csv | 1 | BuildingTIV | SF04, SF05 |
+| loc_blank_optional.csv | 2 | OccupancyCode | SF04, SF07a |
+| loc_blank_optional.csv | 3 | LocExpiryDate | SF08 |
+
 ## Small files (file-level errors)
 
 | File | Row | Line | Field | Rule | What is wrong | Expected behaviour |
@@ -68,6 +78,7 @@ FL01, FL02, FL04 and SF01 should pass on this file.
 | loc_fl04_duplicate_column.csv | — | 1 | BuildingTIV | FL04 | columns `BuildingTIV` and `buildingtiv` | Stop |
 | loc_fl04_exact_duplicate_column.csv | — | 1 | BuildingTIV | FL04 | two columns both named `BuildingTIV` | Stop |
 | loc_sf01_missing_column.csv | — | 1 | LocCurrency | SF01 | required column absent | Fail the file for LocCurrency; checks that depend on it are not run |
+| loc_sf01_missing_countrycode.csv | — | 1 | CountryCode | SF01 | required column absent | Fail the file for CountryCode; SF02 and SF07a are not run for it |
 
 ## Expected result of every rule, by file
 
@@ -234,6 +245,36 @@ FL01, FL02, FL04 and SF01 should pass on this file.
 | SF04 | Passed |
 | SF05 | Passed |
 | SF07a | Passed |
+| SF08 | Passed |
+
+### loc_blank_optional.csv
+
+| Rule | Expected result |
+|---|---|
+| FL01 | Passed |
+| FL02 | Passed |
+| FL04 | Passed |
+| FL05 | Passed |
+| SF01 | Passed |
+| SF02 | Passed |
+| SF04 | Passed |
+| SF05 | Passed |
+| SF07a | Passed |
+| SF08 | Passed |
+
+### loc_sf01_missing_countrycode.csv
+
+| Rule | Expected result |
+|---|---|
+| FL01 | Passed |
+| FL02 | Passed |
+| FL04 | Passed |
+| FL05 | Passed |
+| SF01 | Failed: CountryCode |
+| SF02 | Passed on the other required fields. Not run (SF01) for CountryCode |
+| SF04 | Passed |
+| SF05 | Passed |
+| SF07a | Passed on the other code fields. Not run (SF01) for CountryCode |
 | SF08 | Passed |
 
 ### How to read these results

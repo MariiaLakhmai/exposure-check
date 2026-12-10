@@ -35,7 +35,7 @@ def parse_expected(text: str) -> Expected:
     if m := re.fullmatch(r"Not run \((\w+)\)", text):
         return Expected(NOT_RUN, blocked_by=m[1])
     if m := re.fullmatch(
-        r"Passed on the other required fields\. Not run \((\w+)\) for (\w+)", text
+        r"Passed on the other (?:required|code) fields\. Not run \((\w+)\) for (\w+)", text
     ):
         return Expected(NOT_RUN, blocked_by=m[1], blocked_fields={m[2]})
     if text == "Passed":
