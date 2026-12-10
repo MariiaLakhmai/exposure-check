@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from . import spec
 from .reader import CsvFile
 from .results import FAILED, Result, make_result
 from .rules import RULES
@@ -44,3 +45,24 @@ def file_has_rows(target: FileUnderCheck) -> list[Result]:
         return [make_result(target.name, "FL02")]
     message = RULES["FL02"].message.format(file=target.name)
     return [make_result(target.name, "FL02", result=FAILED, message=message)]
+
+
+@check("FL04")
+def no_duplicate_columns(target: FileUnderCheck) -> list[Result]:
+    columns_by_field: dict[str, list[str]] = {}
+    for column in target.csv.header:
+        if name := spec.field_name(column):
+            columns_by_field.setdefault(name.lower(), []).append(name)
+    duplicates = [names[0] for names in columns_by_field.values() if len(names) > 1]
+    if not duplicates:
+        return [make_result(target.name, "FL04")]
+    return [
+        make_result(
+            target.name,
+            "FL04",
+            field=name,
+            result=FAILED,
+            message=RULES["FL04"].message.format(file=target.name, field=name),
+        )
+        for name in duplicates
+    ]
