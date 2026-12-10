@@ -16,7 +16,8 @@ export default defineConfig({
       env: { DATABASE_URL: `sqlite:///${join(tmpdir(), 'exposure-check-browser-tests.db')}` },
     },
     {
-      command: 'npm run dev -- --port 5174',
+      // --bypass-lock lets this run while your own copy of the website is open.
+      command: 'npm run dev -- --port 5174 --bypass-lock',
       url: 'http://localhost:5174',
       env: { BACKEND_URL: 'http://127.0.0.1:8100' },
     },
