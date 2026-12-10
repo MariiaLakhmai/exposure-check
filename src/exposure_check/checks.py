@@ -36,3 +36,11 @@ def file_can_be_read(target: FileUnderCheck) -> list[Result]:
         make_result(target.name, "FL01", line=line, result=FAILED, message=message)
         for line in bad
     ]
+
+
+@check("FL02")
+def file_has_rows(target: FileUnderCheck) -> list[Result]:
+    if target.csv.rows:
+        return [make_result(target.name, "FL02")]
+    message = RULES["FL02"].message.format(file=target.name)
+    return [make_result(target.name, "FL02", result=FAILED, message=message)]
