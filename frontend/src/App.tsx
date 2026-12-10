@@ -7,6 +7,7 @@ import {
   type Upload,
 } from './api'
 import { FilePicker } from './FilePicker'
+import { QuestionBox } from './QuestionBox'
 import { ReportPanel } from './ReportPanel'
 import { RuleResults } from './RuleResults'
 
@@ -66,6 +67,7 @@ export function App() {
           </div>
           <ReportPanel uploadId={checked.upload.upload_id} />
           <RuleResults uploadId={checked.upload.upload_id} rules={checked.rules} />
+          <QuestionBox uploadId={checked.upload.upload_id} />
         </div>
       )}
     </main>

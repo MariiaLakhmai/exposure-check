@@ -69,3 +69,10 @@ export const getReport = (id: number) => request<Report>(`/uploads/${id}/report`
 
 export const retryReport = (id: number) =>
   request<Report>(`/uploads/${id}/report`, { method: 'POST' })
+
+export const askQuestion = (id: number, question: string) =>
+  request<{ answer: string }>(`/uploads/${id}/questions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question }),
+  })
