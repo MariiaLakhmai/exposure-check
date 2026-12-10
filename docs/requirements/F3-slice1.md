@@ -52,3 +52,17 @@ Not in this version:
 - The clean test file produces no failures.
 - Every planted error is reported with the right rule ID, count and row numbers.
 - All tests pass.
+
+## 8. Decisions
+
+### Which rules run
+- If FL02 fails (no rows), all later rules are Not run, including FL04, FL05 and SF01.
+- If FL04 fails (duplicate column), all later rules are Not run, including FL05.
+- If a value fails SF04, SF05 is Not run for that value only. Other numeric values in the same row are still range-checked.
+- An invalid date is reported by SF08 only, not by SF04 as well.
+- If a required column is missing, SF02 is Not run for that field and still runs on the other required fields.
+
+### Reporting
+- Row numbers are data rows: row 1 is the first row under the header. FL01 is the exception and reports line numbers in the file (the header is line 1).
+- The CSV report gives results per rule and field.
+- The Terminal summary gives one result per rule: Failed if any field failed, otherwise Not run if any was skipped, otherwise Passed.
