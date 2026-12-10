@@ -27,6 +27,30 @@ def data_type(name: str) -> str:
     return _TYPE_NAMES.get(field_info(name)["Data Type"], "text")
 
 
+def valid_range(name: str) -> list[dict] | None:
+    ranges = field_info(name)["Valid value range"]
+    return None if ranges == "n/a" else ranges
+
+
+def is_in_range(number: float, ranges: list[dict]) -> bool:
+    return OedSchema.is_valid_value(number, ranges, allow_blanks=True)
+
+
+def describe_range(ranges: list[dict]) -> str:
+    parts = []
+    for r in ranges:
+        low, high = (None if r.get(k) is None else f"{r[k]:g}" for k in ("min", "max"))
+        if "enum" in r:
+            parts.append(", ".join(f"{v:g}" for v in r["enum"]))
+        elif low is not None and high is not None:
+            parts.append(f"{low} to {high}")
+        elif low is not None:
+            parts.append(f"{low} or more")
+        else:
+            parts.append(f"{high} or less")
+    return " or ".join(parts)
+
+
 def field_info(column: str) -> dict | None:
     """The OED definition for a column name, or None if it is not an OED field."""
     return OedSchema.column_to_field([column], FIELDS).get(column)

@@ -203,3 +203,31 @@ def values_have_the_right_type(target: FileUnderCheck) -> list[Result]:
             target, "SF04", name, judged, type=lambda _, k=kind: k, example=lambda f: f[0]
         )
     return results or nothing_to_check(target, "SF04")
+
+
+@check("SF05")
+def numbers_are_in_range(target: FileUnderCheck) -> list[Result]:
+    wrong_type = {
+        (r.field, r.row) for r in target.results if r.rule_id == "SF04" and r.result == FAILED
+    }
+    results = []
+    for name in target.columns:
+        ranges = spec.valid_range(name)
+        if ranges is None or spec.data_type(name) not in NUMBER_PATTERNS:
+            continue
+        judged, blocked = [], []
+        for row, value in target.values(name):
+            if (name, row) in wrong_type:
+                blocked.append(
+                    not_run(target.name, "SF05", "SF04", field=name, row=row, value=value)
+                )
+            elif is_blank(name, value):
+                judged.append((row, value, NOT_APPLICABLE))
+            else:
+                valid = spec.is_in_range(float(value), ranges)
+                judged.append((row, value, PASSED if valid else FAILED))
+        found = field_results(
+            target, "SF05", name, judged, range=lambda _, r=ranges: spec.describe_range(r)
+        )
+        results += sorted(found + blocked, key=lambda r: r.row)
+    return results or nothing_to_check(target, "SF05")
