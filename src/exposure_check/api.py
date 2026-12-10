@@ -25,7 +25,8 @@ from fastapi import (
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from .db import Upload, load_results, open_database, save_upload
+from . import mock_agent
+from .db import AgentLog, Upload, load_results, open_database, save_upload
 from .engine import run_checks
 from .reader import read_csv
 from .results import FAILED, NOT_RUN, Result, RuleSummary, summarise
@@ -135,3 +136,24 @@ def download_results(upload: ExistingUpload, session: Database) -> Response:
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="results_{upload.id}.csv"'},
     )
+
+
+class Report(BaseModel):
+    mode: str
+    report: str
+
+
+@router.post("/uploads/{upload_id}/report")
+def write_report(upload: ExistingUpload, session: Database) -> Report:
+    """Ask the agent to write the report. For now it returns a pre-written mock."""
+    session.add(
+        AgentLog(
+            upload_id=upload.id,
+            kind="report",
+            question="",
+            tool_calls=[],
+            answer=mock_agent.REPORT,
+        )
+    )
+    session.commit()
+    return Report(mode="mock", report=mock_agent.REPORT)
