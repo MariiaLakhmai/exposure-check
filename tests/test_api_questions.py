@@ -23,7 +23,7 @@ def test_question_and_answer_are_logged(app, client):
     url = f"/uploads/{upload_id}/questions"
     answer = client.post(url, json={"question": QUESTION}).json()["answer"]
     with Session(app.state.engine) as session:
-        [entry] = session.scalars(select(AgentLog)).all()
+        [entry] = session.scalars(select(AgentLog).where(AgentLog.kind == "question")).all()
         assert (entry.upload_id, entry.kind) == (upload_id, "question")
         assert (entry.question, entry.answer) == (QUESTION, answer)
         assert entry.created_at

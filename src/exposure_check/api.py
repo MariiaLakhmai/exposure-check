@@ -13,6 +13,7 @@ from typing import Annotated
 
 from fastapi import (
     APIRouter,
+    BackgroundTasks,
     Depends,
     FastAPI,
     File,
@@ -23,6 +24,7 @@ from fastapi import (
     UploadFile,
 )
 from pydantic import BaseModel, Field
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from . import mock_agent
@@ -80,11 +82,16 @@ class UploadCreated(BaseModel):
 
 @router.post("/uploads", status_code=201)
 def create_upload(
+    request: Request,
+    background: BackgroundTasks,
     session: Database,
     file: Annotated[UploadFile, File(description="An OED Location CSV")] = None,
     sample: Annotated[str | None, Form(description="Or the name of a sample file")] = None,
 ) -> UploadCreated:
-    """Upload a file or choose a sample, and run the checks. The file itself is not stored."""
+    """Upload a file or choose a sample, and run the checks. The file itself is not stored.
+
+    The report is then written automatically, after this has replied.
+    """
     if bool(file) == bool(sample):
         raise HTTPException(400, "Send either a file or the name of a sample, not both.")
     if sample:
@@ -102,6 +109,7 @@ def create_upload(
         row_count=None if table.bad_lines else len(table.rows),
         results=run_checks(name, data),
     )
+    background.add_task(write_report, request.app.state.engine, upload.id)
     return UploadCreated(upload_id=upload.id, file_name=name, row_count=upload.row_count)
 
 
@@ -138,25 +146,34 @@ def download_results(upload: ExistingUpload, session: Database) -> Response:
     )
 
 
-class Report(BaseModel):
-    mode: str
-    report: str
-
-
-@router.post("/uploads/{upload_id}/report")
-def write_report(upload: ExistingUpload, session: Database) -> Report:
-    """Ask the agent to write the report. For now it returns a pre-written mock."""
-    session.add(
-        AgentLog(
-            upload_id=upload.id,
-            kind="report",
-            question="",
-            tool_calls=[],
-            answer=mock_agent.REPORT,
+def write_report(engine: Engine, upload_id: int) -> None:
+    """Have the agent write the report and log it. For now it is a pre-written mock."""
+    with Session(engine) as session:
+        session.add(
+            AgentLog(
+                upload_id=upload_id,
+                kind="report",
+                question="",
+                tool_calls=[],
+                answer=mock_agent.REPORT,
+            )
         )
-    )
-    session.commit()
-    return Report(mode="mock", report=mock_agent.REPORT)
+        session.commit()
+
+
+class Report(BaseModel):
+    ready: bool
+    mode: str
+    report: str  # empty until it is ready
+
+
+@router.get("/uploads/{upload_id}/report")
+def get_report(upload: ExistingUpload, session: Database) -> Report:
+    """The AI report, or that it is not ready yet."""
+    entry = session.scalars(
+        select(AgentLog).where(AgentLog.upload_id == upload.id, AgentLog.kind == "report")
+    ).first()
+    return Report(ready=entry is not None, mode="mock", report=entry.answer if entry else "")
 
 
 class Question(BaseModel):
