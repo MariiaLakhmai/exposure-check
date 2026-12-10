@@ -36,9 +36,7 @@ test('every rule is listed with its ID and name', async ({ page }) => {
   await checkSample(page, 'loc_row_errors.csv')
   expect(RULE_NAMES).toHaveLength(10)
   for (const [id, name] of RULE_NAMES) {
-    await expect(page.getByTestId(`rule-${id}`).getByRole('cell').first()).toContainText(
-      `${id} ${name}`,
-    )
+    await expect(page.getByTestId(`rule-${id}`).getByTestId('name')).toContainText(`${id} ${name}`)
   }
 })
 

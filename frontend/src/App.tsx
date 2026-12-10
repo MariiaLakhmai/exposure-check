@@ -1,11 +1,5 @@
 import { useState } from 'react'
-import {
-  createUpload,
-  getResults,
-  resultsCsvUrl,
-  type RuleSummary,
-  type Upload,
-} from './api'
+import { createUpload, getResults, type RuleSummary, type Upload } from './api'
 import { FilePicker } from './FilePicker'
 import { QuestionBox } from './QuestionBox'
 import { ReportPanel } from './ReportPanel'
@@ -53,21 +47,15 @@ export function App() {
       {checked && (
         // The key starts everything below afresh for each new upload.
         <div key={checked.upload.upload_id}>
-          <div className="summary">
-            <p>
-              <strong data-testid="file-name">{checked.upload.file_name}</strong>
-              {' · '}
-              {checked.upload.row_count === null
-                ? 'row count unknown: the file could not be read'
-                : `${checked.upload.row_count} rows`}
-            </p>
-            <a className="button secondary" href={resultsCsvUrl(checked.upload.upload_id)} download>
-              Export CSV
-            </a>
+          <div className="columns">
+            <div>
+              <RuleResults upload={checked.upload} rules={checked.rules} />
+            </div>
+            <div>
+              <ReportPanel uploadId={checked.upload.upload_id} />
+              <QuestionBox uploadId={checked.upload.upload_id} />
+            </div>
           </div>
-          <ReportPanel uploadId={checked.upload.upload_id} />
-          <RuleResults uploadId={checked.upload.upload_id} rules={checked.rules} />
-          <QuestionBox uploadId={checked.upload.upload_id} />
         </div>
       )}
     </main>
