@@ -76,9 +76,10 @@ The backend runs the checks, stores results, calls the agent and serves the API.
 | GET /uploads/{id}/results | Rule results: one line per rule with result, severity, counts and message |
 | GET /uploads/{id}/results/{rule_id} | Affected rows for one rule |
 | GET /uploads/{id}/results.csv | Download the results table (section 5) as CSV |
-| POST /uploads/{id}/report | Ask the agent to write the report |
+| GET /uploads/{id}/report | The AI report, or that it is not ready yet |
 | POST /uploads/{id}/questions | Ask the agent a question |
-| POST /uploads/{id}/approve | Approve the report |
+
+The AI report is generated automatically after the checks finish, without the user asking. POST /uploads returns without waiting for the report.
 
 ## 8. Database (SQLite)
 One file, no setup. Accessed through SQLAlchemy, so it can be switched to PostgreSQL by changing one setting.
@@ -88,7 +89,6 @@ One file, no setup. Accessed through SQLAlchemy, so it can be switched to Postgr
 | uploads | upload ID, file name, file hash, upload time, row count |
 | results | the results table (section 5), with the upload ID |
 | agent_log | upload ID, question or report request, each tool call with inputs and outputs, answer, time |
-| approvals | upload ID, approval time |
 
 The uploaded file itself is not stored.
 
@@ -99,10 +99,9 @@ The uploaded file itself is not stored.
   - Each rule's overall result: Failed if any field failed, otherwise Not run if any was skipped, otherwise Passed.
 - **Click a rule** to see the affected rows: row, field, value, message.
 - **Export CSV:** the report on screen is the main output. A secondary button downloads the results table as CSV, one line per rule, field and row, with the columns in section 5.
-- **AI report**, written by the agent from the rule results (section 10).
+- **AI report**, written by the agent from the rule results (section 10). It is generated automatically after the checks finish, without the user asking. The screen shows the rule results straight away and the report when it is ready.
 - **Question box:** the user asks about the results; the agent answers.
-- **Approve** the report.
-- Nice to have: **download** the approved report.
+- Nice to have: **download** the report.
 
 ## 10. AI agent
 - Uses Claude only. One setting in `.env`, `AI_MODE`, decides how the agent reaches Claude:

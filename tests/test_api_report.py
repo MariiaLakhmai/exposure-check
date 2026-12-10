@@ -1,0 +1,50 @@
+"""The report is written automatically; GET /uploads/{id}/report returns it."""
+
+import pytest
+from helpers import ALL_FILES, upload_sample
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from exposure_check.db import AgentLog, save_upload
+
+
+def log(app):
+    with Session(app.state.engine) as session:
+        return session.scalars(select(AgentLog)).all()
+
+
+@pytest.mark.parametrize("file_name", ALL_FILES)
+def test_report_is_written_without_being_asked_for(app, client, file_name):
+    upload_id = upload_sample(client, file_name)
+    [entry] = log(app)
+    assert (entry.upload_id, entry.kind, entry.question) == (upload_id, "report", "")
+    assert entry.tool_calls == []
+    assert entry.created_at
+
+
+def test_returns_the_report_clearly_marked_as_mock(app, client):
+    upload_id = upload_sample(client, "loc_row_errors.csv")
+    response = client.get(f"/uploads/{upload_id}/report")
+    assert response.status_code == 200
+    assert response.json()["ready"] is True
+    assert response.json()["mode"] == "mock"
+    assert response.json()["report"].startswith("MOCK REPORT.")
+    assert response.json()["report"] == log(app)[0].answer
+
+
+def test_reading_the_report_does_not_write_another(app, client):
+    upload_id = upload_sample(client, "loc_row_errors.csv")
+    client.get(f"/uploads/{upload_id}/report")
+    client.get(f"/uploads/{upload_id}/report")
+    assert len(log(app)) == 1
+
+
+def test_says_when_the_report_is_not_ready_yet(app, client):
+    with Session(app.state.engine) as session:
+        upload_id = save_upload(session, "a.csv", "hash", 0, []).id
+    response = client.get(f"/uploads/{upload_id}/report")
+    assert response.json() == {"ready": False, "mode": "mock", "report": ""}
+
+
+def test_unknown_upload_is_not_found(client):
+    assert client.get("/uploads/999/report").status_code == 404
