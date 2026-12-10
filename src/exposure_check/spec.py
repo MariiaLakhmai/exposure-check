@@ -6,6 +6,9 @@ VERSION = "5.0.0"
 
 _schema = OedSchema.from_oed_schema_info(VERSION).schema
 FIELDS = _schema["input_fields"]["Loc"]
+REQUIRED_FIELDS = [
+    f["Input Field Name"] for f in FIELDS.values() if f["Property field status"] == "R"
+]
 
 
 def field_info(column: str) -> dict | None:

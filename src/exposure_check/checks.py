@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 from . import spec
 from .reader import CsvFile
-from .results import FAILED, Result, make_result
+from .results import FAILED, PASSED, Result, make_result
 from .rules import RULES
 
 
@@ -14,6 +14,12 @@ class FileUnderCheck:
     name: str
     csv: CsvFile
     results: list[Result] = field(default_factory=list)  # from the rules already run
+
+    @property
+    def columns(self) -> dict[str, int]:
+        """OED field name -> position of its column in the file."""
+        names = (spec.field_name(c) for c in self.csv.header)
+        return {name: i for i, name in enumerate(names) if name}
 
 
 CHECKS: dict[str, Callable[[FileUnderCheck], list[Result]]] = {}
@@ -83,3 +89,21 @@ def only_oed_columns(target: FileUnderCheck) -> list[Result]:
         )
         for column in unknown
     ]
+
+
+@check("SF01")
+def required_columns_present(target: FileUnderCheck) -> list[Result]:
+    results = []
+    for name in spec.REQUIRED_FIELDS:
+        present = name in target.columns
+        message = "" if present else RULES["SF01"].message.format(file=target.name, field=name)
+        results.append(
+            make_result(
+                target.name,
+                "SF01",
+                field=name,
+                result=PASSED if present else FAILED,
+                message=message,
+            )
+        )
+    return results
