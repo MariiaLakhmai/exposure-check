@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { askQuestion } from './api'
+import { NumberWarning } from './NumberWarning'
 
 export function QuestionBox({ uploadId }: { uploadId: number }) {
   const [question, setQuestion] = useState('')
-  const [answers, setAnswers] = useState<{ question: string; answer: string }[]>([])
+  const [answers, setAnswers] = useState<
+    { question: string; answer: string; unverified?: string[] }[]
+  >([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -11,8 +14,8 @@ export function QuestionBox({ uploadId }: { uploadId: number }) {
     setBusy(true)
     setError('')
     try {
-      const { answer } = await askQuestion(uploadId, question)
-      setAnswers((earlier) => [...earlier, { question, answer }])
+      const { answer, unverified_numbers } = await askQuestion(uploadId, question)
+      setAnswers((earlier) => [...earlier, { question, answer, unverified: unverified_numbers }])
       setQuestion('')
     } catch (e) {
       setError((e as Error).message) // the question stays in the box
@@ -50,6 +53,7 @@ export function QuestionBox({ uploadId }: { uploadId: number }) {
         {answers.map((entry, index) => (
           <li key={index}>
             <p className="question">{entry.question}</p>
+            <NumberWarning numbers={entry.unverified} />
             <p>{entry.answer}</p>
           </li>
         ))}

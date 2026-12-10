@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getReport, retryReport, type Report } from './api'
+import { NumberWarning } from './NumberWarning'
 
 const CHECK_AGAIN_AFTER_MS = 1000
 
@@ -57,7 +58,10 @@ export function ReportPanel({ uploadId }: { uploadId: number }) {
           </button>
         </div>
       ) : (
-        <p className="report-text">{report.report}</p>
+        <>
+          <NumberWarning numbers={report.unverified_numbers} />
+          <p className="report-text">{report.report}</p>
+        </>
       )}
     </section>
   )

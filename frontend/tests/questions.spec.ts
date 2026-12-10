@@ -1,4 +1,4 @@
-// Section 9: the user asks about the results; the agent answers (a mock until step 4).
+// Section 9: the user asks about the results; the agent answers (in mock mode here).
 import { expect, test } from '@playwright/test'
 import { checkSample } from './helpers'
 
