@@ -11,6 +11,22 @@ REQUIRED_FIELDS = [
 ]
 
 
+_TYPE_NAMES = {
+    "int": "whole number",
+    "smallint": "whole number",
+    "tinyint": "whole number",
+    "float": "number",
+    "decimal": "number",
+    "date": "date",
+    "smalldatetime": "date",
+}
+
+
+def data_type(name: str) -> str:
+    """'whole number', 'number', 'date' or 'text'."""
+    return _TYPE_NAMES.get(field_info(name)["Data Type"], "text")
+
+
 def field_info(column: str) -> dict | None:
     """The OED definition for a column name, or None if it is not an OED field."""
     return OedSchema.column_to_field([column], FIELDS).get(column)

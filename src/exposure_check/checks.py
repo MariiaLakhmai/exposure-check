@@ -1,5 +1,6 @@
 """One function per rule. Each returns that rule's lines of the results table."""
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -74,6 +75,12 @@ def field_results(
 
 def nothing_to_check(target: FileUnderCheck, rule_id: str) -> list[Result]:
     return [make_result(target.name, rule_id, result=NOT_APPLICABLE)]
+
+
+NUMBER_PATTERNS = {
+    "whole number": re.compile(r"[+-]?[0-9]+"),
+    "number": re.compile(r"[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?"),
+}
 
 
 def check(rule_id: str):
@@ -176,3 +183,23 @@ def required_values_present(target: FileUnderCheck) -> list[Result]:
         ]
         results += field_results(target, "SF02", name, judged)
     return results
+
+
+@check("SF04")
+def values_have_the_right_type(target: FileUnderCheck) -> list[Result]:
+    results = []
+    for name in target.columns:
+        kind = spec.data_type(name)
+        if kind not in NUMBER_PATTERNS:
+            continue  # text has no type to fail; dates are SF08's job
+        judged = []
+        for row, value in target.values(name):
+            if is_blank(name, value):
+                judged.append((row, value, NOT_APPLICABLE))
+            else:
+                valid = NUMBER_PATTERNS[kind].fullmatch(value)
+                judged.append((row, value, PASSED if valid else FAILED))
+        results += field_results(
+            target, "SF04", name, judged, type=lambda _, k=kind: k, example=lambda f: f[0]
+        )
+    return results or nothing_to_check(target, "SF04")
