@@ -84,5 +84,31 @@ def test_rule_results_still_show_when_the_report_fails(client, monkeypatch):
     assert len(client.get(f"/uploads/{upload_id}/results").json()) == 10
 
 
-def test_unknown_upload_is_not_found(client):
-    assert client.get("/uploads/999/report").status_code == 404
+def test_trying_again_writes_the_report(client, monkeypatch):
+    with monkeypatch.context() as broken:
+        broken.setattr(mock_agent, "write_report", failing_with(mock_agent.AgentError("No.")))
+        upload_id = upload_sample(client, "loc_row_errors.csv")
+
+    response = client.post(f"/uploads/{upload_id}/report")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ready"
+    assert client.get(f"/uploads/{upload_id}/report").json() == response.json()
+
+
+def test_trying_again_can_fail_again_with_a_new_reason(client, monkeypatch):
+    monkeypatch.setattr(mock_agent, "write_report", failing_with(mock_agent.AgentError("One.")))
+    upload_id = upload_sample(client, "loc_row_errors.csv")
+    monkeypatch.setattr(mock_agent, "write_report", failing_with(mock_agent.AgentError("Two.")))
+    response = client.post(f"/uploads/{upload_id}/report")
+    assert (response.json()["status"], response.json()["reason"]) == ("failed", "Two.")
+
+
+def test_cannot_try_again_when_the_report_has_not_failed(app, client):
+    upload_id = upload_sample(client, "loc_row_errors.csv")
+    assert client.post(f"/uploads/{upload_id}/report").status_code == 409
+    assert len(log(app)) == 1
+
+
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_unknown_upload_is_not_found(client, method):
+    assert getattr(client, method)("/uploads/999/report").status_code == 404

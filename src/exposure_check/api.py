@@ -194,6 +194,15 @@ def get_report(upload: ExistingUpload, session: Database) -> Report:
     return latest_report(session, upload.id)
 
 
+@router.post("/uploads/{upload_id}/report")
+def retry_report(request: Request, upload: ExistingUpload, session: Database) -> Report:
+    """Try again after the report failed. Replies when the new attempt has finished."""
+    if latest_report(session, upload.id).status != "failed":
+        raise HTTPException(409, "The report has not failed, so there is nothing to try again.")
+    write_report(request.app.state.engine, upload.id)
+    return latest_report(session, upload.id)
+
+
 class Question(BaseModel):
     question: str = Field(pattern=r"\S", examples=["Which fields have the most errors?"])
 
