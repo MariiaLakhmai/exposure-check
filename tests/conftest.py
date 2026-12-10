@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from exposure_check.agent import settings
+from exposure_check.agent import pro, settings
 from exposure_check.api import create_app
 
 
@@ -12,6 +12,11 @@ def mock_mode(tmp_path, monkeypatch):
     monkeypatch.setenv("AI_MODE", "mock")
     monkeypatch.delenv("AI_MODEL", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    def no_real_calls(*args, **kwargs):
+        raise AssertionError("A test tried to call the real Claude.")
+
+    monkeypatch.setattr(pro, "query", no_real_calls)
 
 
 @pytest.fixture
