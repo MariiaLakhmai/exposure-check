@@ -7,6 +7,7 @@ import {
   type Upload,
 } from './api'
 import { FilePicker } from './FilePicker'
+import { ReportPanel } from './ReportPanel'
 import { RuleResults } from './RuleResults'
 
 interface Checked {
@@ -63,6 +64,7 @@ export function App() {
               Export CSV
             </a>
           </div>
+          <ReportPanel uploadId={checked.upload.upload_id} />
           <RuleResults uploadId={checked.upload.upload_id} rules={checked.rules} />
         </div>
       )}

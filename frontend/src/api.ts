@@ -58,3 +58,14 @@ export const getAffectedRows = (id: number, ruleId: string) =>
   request<AffectedRow[]>(`/uploads/${id}/results/${ruleId}`)
 
 export const resultsCsvUrl = (id: number) => `/api/uploads/${id}/results.csv`
+
+export interface Report {
+  status: 'pending' | 'ready' | 'failed'
+  report: string // only when ready
+  reason: string // only when failed
+}
+
+export const getReport = (id: number) => request<Report>(`/uploads/${id}/report`)
+
+export const retryReport = (id: number) =>
+  request<Report>(`/uploads/${id}/report`, { method: 'POST' })
