@@ -78,7 +78,6 @@ The backend runs the checks, stores results, calls the agent and serves the API.
 | GET /uploads/{id}/results.csv | Download the results table (section 5) as CSV |
 | POST /uploads/{id}/report | Ask the agent to write the report |
 | POST /uploads/{id}/questions | Ask the agent a question |
-| POST /uploads/{id}/approve | Approve the report |
 
 ## 8. Database (SQLite)
 One file, no setup. Accessed through SQLAlchemy, so it can be switched to PostgreSQL by changing one setting.
@@ -88,7 +87,6 @@ One file, no setup. Accessed through SQLAlchemy, so it can be switched to Postgr
 | uploads | upload ID, file name, file hash, upload time, row count |
 | results | the results table (section 5), with the upload ID |
 | agent_log | upload ID, question or report request, each tool call with inputs and outputs, answer, time |
-| approvals | upload ID, approval time |
 
 The uploaded file itself is not stored.
 
@@ -101,8 +99,7 @@ The uploaded file itself is not stored.
 - **Export CSV:** the report on screen is the main output. A secondary button downloads the results table as CSV, one line per rule, field and row, with the columns in section 5.
 - **AI report**, written by the agent from the rule results (section 10).
 - **Question box:** the user asks about the results; the agent answers.
-- **Approve** the report.
-- Nice to have: **download** the approved report.
+- Nice to have: **download** the report.
 
 ## 10. AI agent
 - Uses Claude only. One setting in `.env`, `AI_MODE`, decides how the agent reaches Claude:
