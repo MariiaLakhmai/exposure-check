@@ -12,9 +12,10 @@ from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Requ
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from .db import open_database, save_upload
+from .db import Upload, load_results, open_database, save_upload
 from .engine import run_checks
 from .reader import read_csv
+from .results import RuleSummary, summarise
 
 SAMPLES = Path(__file__).parents[2] / "testdata"
 
@@ -34,6 +35,16 @@ def get_session(request: Request) -> Iterator[Session]:
 
 
 Database = Annotated[Session, Depends(get_session)]
+
+
+def find_upload(upload_id: int, session: Database) -> Upload:
+    upload = session.get(Upload, upload_id)
+    if not upload:
+        raise HTTPException(404, f"There is no upload {upload_id}.")
+    return upload
+
+
+ExistingUpload = Annotated[Upload, Depends(find_upload)]
 
 
 def sample_names() -> list[str]:
@@ -77,3 +88,9 @@ def create_upload(
         results=run_checks(name, data),
     )
     return UploadCreated(upload_id=upload.id, file_name=name, row_count=upload.row_count)
+
+
+@router.get("/uploads/{upload_id}/results")
+def rule_results(upload: ExistingUpload, session: Database) -> list[RuleSummary]:
+    """One line per rule: its result, severity, counts and messages."""
+    return summarise(load_results(session, upload.id))

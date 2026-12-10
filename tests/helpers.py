@@ -16,6 +16,11 @@ def run_file(name: str):
     return run_checks(name, (TESTDATA / name).read_bytes())
 
 
+def upload_sample(client, file_name: str) -> int:
+    """Choose a sample file through the API and return the upload ID."""
+    return client.post("/uploads", data={"sample": file_name}).json()["upload_id"]
+
+
 @dataclass
 class Expected:
     result: str
