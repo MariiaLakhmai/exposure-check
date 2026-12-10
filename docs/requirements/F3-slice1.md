@@ -96,7 +96,11 @@ One file, no setup. Accessed through SQLAlchemy, so it can be switched to Postgr
 The uploaded file itself is not stored.
 
 ## 9. Frontend (React)
-- **Rule names:** users won't remember rule IDs, so the rule name (the Defect column in section 3) is always shown next to the ID, e.g. "SF04 Wrong data type": in the rule list, the affected rows table and the CSV export. The names are read from the rule definitions in code, not typed again in the frontend.
+- **Look:** calm, clean and editorial. Warm off-white background, Source Serif 4 for headings and Inter for text (free Google Fonts, bundled with the app), one muted earthy accent colour for buttons and links, generous white space, rounded cards with thin borders and no heavy shadows. It does not copy Anthropic's or Claude's logo, brand fonts or design.
+- **Status colours:** soft colours for Failed, Warning, Not run and Passed, always with the text label as well. Text meets accessibility contrast (WCAG AA).
+- **Layout:** the file picker at the top, then the warning banner (if any), then the rule results and affected rows on the left, with the AI report and question box on the right. On narrow screens they are stacked.
+- **Warning banner:** shown when a Blocking rule fails. It says some checks could not run, and gives each such rule's ID, name and message.
+- **Rule names:** users won't remember rule IDs, so the rule name (the Defect column in section 3) is always shown next to the ID, e.g. "SF04 Wrong data type": in the rule list, the affected rows table, the warning banner and the CSV export. The names are read from the rule definitions in code, not typed again in the frontend.
 - **Rule descriptions:** each rule in the list has an info icon. Hovering over it or clicking it shows a short plain-English description of the rule, based on its business rule.
 - **Sample files:** pick one of the synthetic test files instead of uploading, for demos.
 - **Upload** an OED Location CSV. The checks run straight away.
