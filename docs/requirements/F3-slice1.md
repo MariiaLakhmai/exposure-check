@@ -1,12 +1,12 @@
-# F3 slice 1: file and field checks on the Location file
+# F3 slice 1: checks, AI agent and web app for the Location file
 
-Version: 0.1 (draft)
+Version: 0.7 (draft)
 
 ## 1. Goal
-Give it one OED Location CSV. It says what is wrong, where, and what could not be checked.
+Upload one OED Location CSV in a web app. Code checks it and shows what is wrong, where, and what could not be checked. An AI agent writes the report from the results and answers questions about them.
 
 ## 2. Input
-- One OED Location file (CSV).
+- One OED Location file (CSV), uploaded in the web app or picked from the sample files.
 - Field definitions and code lists come from the OED spec in ods-tools. Do not type them by hand.
 
 ## 3. Rules in this slice
@@ -35,25 +35,121 @@ Give it one OED Location CSV. It says what is wrong, where, and what could not b
 
 ## 4. Rules of behaviour
 - Never fill in, guess or silently convert a value.
-- A rule runs after the rules it depends on. Every rule reports one result: Passed, Failed, Not run (with the blocking rule), Not applicable or Not assessed.
+- A rule runs after the rules it depends on. Every rule reports a result for each field it checks: Passed, Failed, Not run (with the blocking rule), Not applicable or Not assessed.
 - Same file in, same result out.
-- No AI in this slice.
+- The checks are code. The AI agent never runs a check or calculates a figure.
 
-## 5. Output
-- A summary in the Terminal: rule ID, result, severity, message, number of rows.
-- A CSV report with one line per finding, including row numbers.
+## 5. Results table (code)
+The checks return a results table, one row per rule, field and row, with these columns:
 
-## 6. Out of scope
+| Column | Example |
+|---|---|
+| file | loc_row_errors.csv |
+| rule_id | SF04 |
+| field | BuildingTIV |
+| row | 5 |
+| line | (FL01 only) |
+| result | Failed / Not run / Not applicable / Passed |
+| severity | Error |
+| blocked_by | SF04 (only when Not run) |
+| value | £260000 |
+| message | The rule's message from section 3, filled in. For Not run: 'Not run: blocked by {rule} ({reason})'. |
+
+The checks write this table to the database (section 8). The backend, frontend and agent all read it from there.
+
+## 6. Architecture
+Runs on my computer only. It is not published online. It is shown through a demo video and screenshots in the README, and by screen-sharing in interviews.
+
+```
+React frontend  →  FastAPI backend  →  checks (code) + AI agent
+                        ↓
+                     SQLite
+```
+
+## 7. Backend (FastAPI)
+The backend runs the checks, stores results, calls the agent and serves the API. API docs are generated automatically at /docs.
+
+| Endpoint | What it does |
+|---|---|
+| GET /samples | List the synthetic sample files |
+| POST /uploads | Upload a file or choose a sample; run the checks; return an upload ID |
+| GET /uploads/{id}/results | Rule results: one line per rule with result, severity, counts and message |
+| GET /uploads/{id}/results/{rule_id} | Affected rows for one rule |
+| POST /uploads/{id}/report | Ask the agent to write the report |
+| POST /uploads/{id}/questions | Ask the agent a question |
+| POST /uploads/{id}/approve | Approve the report |
+
+## 8. Database (SQLite)
+One file, no setup. Accessed through SQLAlchemy, so it can be switched to PostgreSQL by changing one setting.
+
+| Table | Holds |
+|---|---|
+| uploads | upload ID, file name, file hash, upload time, row count |
+| results | the results table (section 5), with the upload ID |
+| agent_log | upload ID, question or report request, each tool call with inputs and outputs, answer, time |
+| approvals | upload ID, approval time |
+
+The uploaded file itself is not stored.
+
+## 9. Frontend (React)
+- **Sample files:** pick one of the synthetic test files instead of uploading, for demos.
+- **Upload** an OED Location CSV. The checks run straight away.
+- **Rule results:** one line per rule with its result, severity, counts (Failed, Not run, Not applicable, Passed) and message.
+  - Each rule's overall result: Failed if any field failed, otherwise Not run if any was skipped, otherwise Passed.
+- **Click a rule** to see the affected rows: row, field, value, message.
+- **AI report**, written by the agent from the rule results (section 10).
+- **Question box:** the user asks about the results; the agent answers.
+- **Approve** the report.
+- Nice to have: **download** the approved report.
+
+## 10. AI agent
+- Uses Claude only. One setting in `.env`, `AI_MODE`, decides how the agent reaches Claude:
+
+| AI_MODE | How it works | Cost |
+|---|---|---|
+| `mock` | Pre-written answers, for building and automated tests | None |
+| `pro` (default) | Real Claude through the Claude Agent SDK, signed in with my Claude plan through Claude Code | None; uses my plan's usage limit |
+| `api` | Real Claude through the Anthropic Messages API with tool use and an API key in `.env`. Built, but switched off | Pay per use, only if switched on |
+
+- The tools are defined once and used by both `pro` and `api`.
+- `ANTHROPIC_API_KEY` must not be set in `pro` mode, or the SDK would bill the API instead.
+- `api` mode is tested with fake API responses only. No real API calls are made until I switch it on.
+- The model name is set in `.env`.
+- It works only through tools: code functions that read the results from the database and the rule definitions in section 3. For example:
+  - summary per rule (result and counts)
+  - failures by field
+  - failed rows for a rule
+  - a rule's definition (business rule, depends on, message)
+- **Report:** what is wrong overall, the main issues (most serious first), where they cluster, and what could not be checked.
+- **Answers:** every answer gives the rule ID, the rule's output (what is wrong, in which rows, how many) and why, based on the rule's definition.
+- It never calculates a figure. Every number comes from a tool result.
+- If the results can't answer a question, it says so in fixed wording: "This cannot be determined from the check results."
+- It does not fix or guess values.
+- Every tool call, its inputs and outputs are saved in the agent_log table.
+
+## 11. Integrations
+- **ods-tools:** OED field definitions and code lists.
+- **Claude Agent SDK** (`pro` mode) and **Anthropic Messages API** (`api` mode): the AI agent.
+- **REST API:** between the React frontend and the FastAPI backend.
+
+## 12. Out of scope
 Not in this version:
 - Other OED files: Account, ReinsInfo and ReinsScope. Only the Location file is checked.
-- Code checks for AreaCode and peril fields. Only CountryCode, OccupancyCode and ConstructionCode are checked.
+- Publishing online, user accounts and logins.
 
-## 7. Done when
-- The clean test file produces no failures.
-- Every planted error is reported with the right rule ID, count and row numbers.
-- All tests pass.
+## 13. Build order and done when
 
-## 8. Decisions
+| Step | Build | Done when |
+|---|---|---|
+| 1 | Checks and the results table | The clean file has no failures; every planted error in answer_key.md is reported with the right rule ID, count and rows |
+| 2 | Database and backend API | Results are saved and returned by every endpoint; API tests pass |
+| 3 | Frontend | The rule results and affected rows show for every test file, including Not run |
+| 4 | AI agent | For a fixed set of questions about the test files, every number in the answer matches a tool result and the right rule IDs are cited |
+| 5 | Demo | A 2-minute demo video and screenshots are in the README |
+
+All tests pass at every step.
+
+## 14. Decisions
 
 ### Which rules run
 - If FL02 fails (no rows), all later rules are Not run, including FL04, FL05 and SF01.
@@ -61,8 +157,9 @@ Not in this version:
 - If a value fails SF04, SF05 is Not run for that value only. Other numeric values in the same row are still range-checked.
 - An invalid date is reported by SF08 only, not by SF04 as well.
 - If a required column is missing, SF02 is Not run for that field and still runs on the other required fields.
+- SF02 treats the text NULL (any capitals) as blank. N/A, NA and other text are kept as real values and judged by the type and code checks.
 
 ### Reporting
 - Row numbers are data rows: row 1 is the first row under the header. FL01 is the exception and reports line numbers in the file (the header is line 1).
-- The CSV report gives results per rule and field.
-- The Terminal summary gives one result per rule: Failed if any field failed, otherwise Not run if any was skipped, otherwise Passed.
+- The results table gives results per rule, field and row.
+- The rule results on screen give one result per rule: Failed if any field failed, otherwise Not run if any was skipped, otherwise Passed.

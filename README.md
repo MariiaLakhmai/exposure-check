@@ -31,24 +31,32 @@ Six layers. Governance applies across all of them rather than sitting on top.
 
 | Layer | Purpose | Main components |
 |---|---|---|
-| **Data** | What the user uploads | File intake, file hash |
+| **Data** | What the user uploads, and what is kept | File intake, file hash, SQLite database (results, agent log, approvals) |
 | **Context** | What the system knows about the domain | Rule definitions, OED specification and code lists, report and answer formats |
-| **Execution** | Code that does the exact work | File reader (ods-tools), rules engine, tools the agent can call |
+| **Execution** | Code that does the exact work | FastAPI backend, file reader (ods-tools), rules engine, tools the agent can call |
 | **Intelligence** | AI that investigates and explains | Agent that writes the report and answers questions |
-| **Interface** | How the user works with it | Upload, report, question box, approve and export |
-| **Governance** (across all) | What is checked and logged | Approvals, output checks (every figure traced to a tool result), audit log of every agent step, API key kept out of the code |
+| **Interface** | How the user works with it | React frontend: upload, report, question box, approve and export |
+| **Governance** (across all) | What is checked and logged | Approvals, output checks (every figure traced to a tool result), audit log of every agent step, no secrets in the code |
 
 **How a request flows:** a file arrives in the Data layer. The Execution layer reads it and runs the rules, using definitions from the Context layer. The Intelligence layer reads the rule results, investigates by calling Execution tools, and writes the report in a format set by the Context layer. Governance checks the output (every figure cited, format followed, refusals applied) before the Interface shows it. Every step is logged.
 
-## Checks in version 0.1
+## In this version
 
-Ten file and field checks on an OED Location file, for example: the file cannot be read, a required column or value is missing, a value has the wrong data type or is out of range, a code is not in the OED list, a date is invalid. Full details: [docs/requirements/F3-slice1.md](docs/requirements/F3-slice1.md).
+- **Ten file and field checks** on an OED Location file, for example: the file cannot be read, a required column or value is missing, a value has the wrong data type or is out of range, a code is not in the OED list, a date is invalid.
+- **A web app**, shown in the demo video: pick a sample file or upload one, see the rule results, click a rule to see the rows, read the AI report, ask questions and approve.
+- **A React frontend, a FastAPI backend and a SQLite database** that stores results, the agent's log and approvals. The uploaded file itself is not stored.
+- **An AI agent** that writes the report and answers questions using only figures from the checks.
+
+Full details: [docs/requirements/F3-slice1.md](docs/requirements/F3-slice1.md).
 
 ## Built with
 
 - Python 3.12, managed with [uv](https://docs.astral.sh/uv/)
 - [ods-tools](https://github.com/OasisLMF/ODS_Tools) from Oasis LMF, for the OED specification and code lists
-- Anthropic API, for the agent
+- [React](https://react.dev), for the frontend
+- [FastAPI](https://fastapi.tiangolo.com), for the backend
+- SQLite, for the database
+- Anthropic's Claude, for the agent: the [Claude Agent SDK](https://docs.claude.com/en/docs/agent-sdk/overview) or the Anthropic Messages API with tool use, switched with one setting
 - Built with [Claude Code](https://claude.com/claude-code)
 
 ## Data
