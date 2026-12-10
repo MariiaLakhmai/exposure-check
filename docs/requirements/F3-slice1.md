@@ -47,7 +47,6 @@ Give it one OED Location CSV. It says what is wrong, where, and what could not b
 Not in this version:
 - Other OED files: Account, ReinsInfo and ReinsScope. Only the Location file is checked.
 - Code checks for AreaCode and peril fields. Only CountryCode, OccupancyCode and ConstructionCode are checked.
-- The AI agent and the screen. They are built after these checks work.
 
 ## 7. Done when
 - The clean test file produces no failures.
