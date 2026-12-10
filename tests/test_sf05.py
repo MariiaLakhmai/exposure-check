@@ -34,4 +34,9 @@ def test_sf05_is_not_run_on_values_that_failed_sf04():
         r for r in run_file("loc_row_errors.csv") if r.rule_id == "SF05" and r.result == "Not run"
     ]
     assert {r.row for r in blocked} == {5, 6, 7, 8}
-    assert blocked[0].message == "Not run: blocked by SF04 (Wrong data type)"
+    assert {r.message for r in blocked} == {
+        (
+            "Not run on 4 values in BuildingTIV, ContentsTIV, OtherTIV, YearBuilt: "
+            "blocked by SF04 (Wrong data type)"
+        )
+    }

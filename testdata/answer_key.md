@@ -362,6 +362,15 @@ FL01, FL02, FL04 and SF01 should pass on this file.
 | SF07a | Not run (FL01) |
 | SF08 | Not run (FL01) |
 
+### Expected Not run messages
+
+| File | Rule | Message |
+|---|---|---|
+| loc_row_errors.csv | SF05 | Not run on 4 values in BuildingTIV, ContentsTIV, OtherTIV, YearBuilt: blocked by SF04 (Wrong data type) |
+| loc_sf01_missing_column.csv | SF02 | Not run on 3 values in LocCurrency: blocked by SF01 (Required column missing) |
+| loc_sf01_missing_countrycode.csv | SF07a | Not run on 3 values in CountryCode: blocked by SF01 (Required column missing) |
+| loc_fl01_ragged_rows.csv | SF05 | Not run: blocked by FL01 (File cannot be parsed) |
+
 ### How to read these results
 
 - When FL01, FL02 or FL04 fails, the file is stopped or skipped, so every later rule is Not run.

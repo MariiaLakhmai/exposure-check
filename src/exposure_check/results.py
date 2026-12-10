@@ -1,7 +1,7 @@
 """The results table (section 5 of the requirements) and the one-line-per-rule summary."""
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .rules import RULES
 
@@ -29,11 +29,43 @@ def make_result(file: str, rule_id: str, **details) -> Result:
     return Result(file=file, rule_id=rule_id, severity=RULES[rule_id].severity, **details)
 
 
+def not_run_message(blocked_by: str, skipped: str = "") -> str:
+    on = f" on {skipped}" if skipped else ""
+    return f"Not run{on}: blocked by {blocked_by} ({RULES[blocked_by].defect})"
+
+
 def not_run(file: str, rule_id: str, blocked_by: str, **details) -> Result:
-    message = f"Not run: blocked by {blocked_by} ({RULES[blocked_by].defect})"
     return make_result(
-        file, rule_id, result=NOT_RUN, blocked_by=blocked_by, message=message, **details
+        file,
+        rule_id,
+        result=NOT_RUN,
+        blocked_by=blocked_by,
+        message=not_run_message(blocked_by),
+        **details,
     )
+
+
+def count_skipped_values(results: list[Result]) -> list[Result]:
+    """Add to one rule's Not run messages how many values were skipped, and in which fields.
+
+    When the whole file was stopped there are no values to count, so the message stays short.
+    """
+    skipped: dict[str, list[str]] = {}  # blocking rule -> field of each skipped value
+    for r in results:
+        if r.result == NOT_RUN and r.row is not None:
+            skipped.setdefault(r.blocked_by, []).append(r.field)
+    messages = {
+        blocker: not_run_message(
+            blocker, f"{len(fields)} values in {', '.join(sorted(set(fields)))}"
+        )
+        for blocker, fields in skipped.items()
+    }
+    return [
+        replace(r, message=messages[r.blocked_by])
+        if r.result == NOT_RUN and r.row is not None
+        else r
+        for r in results
+    ]
 
 
 @dataclass(frozen=True)

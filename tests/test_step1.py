@@ -74,3 +74,16 @@ def test_blank_optional_values_are_not_applicable():
     }
     assert expected
     assert found == expected
+
+
+def test_not_run_messages_match_the_answer_key():
+    section = ANSWER_KEY.split("### Expected Not run messages")[1].split("\n### ")[0]
+    expected = re.findall(r"^\| (\S+\.csv) \| (\w+) \| (.+) \|$", section, re.MULTILINE)
+    assert expected
+    for file_name, rule_id, message in expected:
+        found = {
+            r.message
+            for r in run_file(file_name)
+            if r.rule_id == rule_id and r.result == "Not run"
+        }
+        assert found == {message}

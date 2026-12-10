@@ -53,7 +53,7 @@ The checks return a results table, one row per rule, field and row, with these c
 | severity | Error |
 | blocked_by | SF04 (only when Not run) |
 | value | £260000 |
-| message | The rule's message from section 3, filled in. For Not run: 'Not run: blocked by {rule} ({reason})'. |
+| message | The rule's message from section 3, filled in. For Not run: see section 14. |
 
 The checks write this table to the database (section 8). The backend, frontend and agent all read it from there.
 
@@ -166,4 +166,5 @@ All tests pass at every step.
 ### Reporting
 - Row numbers are data rows: row 1 is the first row under the header. FL01 is the exception and reports line numbers in the file (the header is line 1).
 - The results table gives results per rule, field and row.
+- The Not run message is 'Not run on {n} values in {fields}: blocked by {rule} ({reason})', where {reason} is the blocking rule's defect name and fields are listed alphabetically. For example: 'Not run on 4 values in BuildingTIV, ContentsTIV, OtherTIV, YearBuilt: blocked by SF04 (Wrong data type)'. When the whole file is stopped (FL01, FL02, FL04) there are no values to count, so it is 'Not run: blocked by {rule} ({reason})'.
 - The rule results on screen give one result per rule: Failed if any field failed, otherwise Not run if any was skipped, otherwise Passed.
