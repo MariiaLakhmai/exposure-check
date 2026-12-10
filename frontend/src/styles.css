@@ -1,0 +1,85 @@
+:root {
+  font-family: system-ui, -apple-system, sans-serif;
+  line-height: 1.5;
+  color: #1a2230;
+  background: #f5f6f8;
+}
+
+body { margin: 0; }
+main { max-width: 70rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+h1 { margin: 0; font-size: 1.75rem; }
+h2 { margin: 0 0 0.75rem; font-size: 1.15rem; }
+.intro { margin-top: 0.25rem; color: #566074; }
+
+.card {
+  background: #fff;
+  border: 1px solid #dde1e8;
+  border-radius: 8px;
+  padding: 1.25rem;
+  margin-top: 1.25rem;
+}
+
+button, .button, select, input { font: inherit; }
+
+button, .button {
+  background: #1f4fbf;
+  color: #fff;
+  border: 1px solid #1f4fbf;
+  border-radius: 6px;
+  padding: 0.4rem 0.9rem;
+  cursor: pointer;
+  text-decoration: none;
+}
+button:disabled { opacity: 0.5; cursor: default; }
+.secondary { background: #fff; color: #1f4fbf; }
+
+select, input[type='text'] {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid #b9c0cc;
+  border-radius: 6px;
+}
+
+.picker { display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; align-items: end; }
+.picker label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
+.picker form { display: flex; gap: 0.5rem; align-items: end; }
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+.summary p { margin: 0; }
+
+.error { color: #a3161a; }
+
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
+th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid #e6e9ee; vertical-align: top; }
+th { font-size: 0.8rem; color: #566074; }
+.number { text-align: right; font-variant-numeric: tabular-nums; }
+
+.rule { cursor: pointer; }
+.rule:hover { background: #f2f5fc; }
+.rule button { background: none; border: 0; padding: 0; color: #1f4fbf; font-weight: 600; white-space: nowrap; }
+
+.result { white-space: nowrap; border-radius: 999px; padding: 0.05rem 0.55rem; font-weight: 600; font-size: 0.85rem; }
+.result.failed { background: #fde4e4; color: #96151a; }
+.result.not-run { background: #fdf0cf; color: #7a5200; }
+.result.passed { background: #ddf2e2; color: #17612d; }
+.result.not-applicable { background: #e9ebf0; color: #4a5366; }
+
+.affected > td { background: #f8f9fb; padding: 0.75rem 1rem 1rem; }
+.value { white-space: pre-wrap; background: #eceef3; border-radius: 3px; padding: 0 0.25rem; }
+.empty { color: #6b7486; font-style: italic; }
+
+.report-text { white-space: pre-wrap; margin: 0; }
+
+.ask { display: flex; gap: 0.5rem; }
+.ask input { flex: 1; }
+.answers { list-style: none; padding: 0; margin: 1rem 0 0; }
+.answers li + li { margin-top: 1rem; }
+.answers p { margin: 0.2rem 0; white-space: pre-wrap; }
+.question { font-weight: 600; }

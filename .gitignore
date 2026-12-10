@@ -17,3 +17,8 @@ wheels/
 
 # Frontend packages
 node_modules/
+
+# Frontend build and browser test output
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
