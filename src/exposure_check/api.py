@@ -15,7 +15,8 @@ from sqlalchemy.orm import Session
 from .db import Upload, load_results, open_database, save_upload
 from .engine import run_checks
 from .reader import read_csv
-from .results import RuleSummary, summarise
+from .results import FAILED, NOT_RUN, Result, RuleSummary, summarise
+from .rules import RULES
 
 SAMPLES = Path(__file__).parents[2] / "testdata"
 
@@ -94,3 +95,15 @@ def create_upload(
 def rule_results(upload: ExistingUpload, session: Database) -> list[RuleSummary]:
     """One line per rule: its result, severity, counts and messages."""
     return summarise(load_results(session, upload.id))
+
+
+@router.get("/uploads/{upload_id}/results/{rule_id}")
+def affected_rows(rule_id: str, upload: ExistingUpload, session: Database) -> list[Result]:
+    """The rows one rule Failed or could Not run on. Empty if it had no problems."""
+    if rule_id not in RULES:
+        raise HTTPException(404, f"There is no rule {rule_id}.")
+    return [
+        r
+        for r in load_results(session, upload.id)
+        if r.rule_id == rule_id and r.result in (FAILED, NOT_RUN)
+    ]
