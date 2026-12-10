@@ -3,7 +3,7 @@
 from collections import Counter
 from dataclasses import dataclass, replace
 
-from .rules import RULES
+from .rules import DESCRIPTIONS, RULES
 
 PASSED = "Passed"
 FAILED = "Failed"
@@ -71,10 +71,12 @@ def count_skipped_values(results: list[Result]) -> list[Result]:
 @dataclass(frozen=True)
 class RuleSummary:
     rule_id: str
+    rule_name: str
     result: str
     severity: str
     counts: dict[str, int]
     messages: list[str]
+    description: str
 
 
 def summarise(results: list[Result]) -> list[RuleSummary]:
@@ -94,10 +96,12 @@ def summarise(results: list[Result]) -> list[RuleSummary]:
         summaries.append(
             RuleSummary(
                 rule_id,
+                rule.defect,
                 overall,
                 rule.severity,
                 {s: counts[s] for s in (FAILED, NOT_RUN, NOT_APPLICABLE, PASSED)},
                 messages,
+                DESCRIPTIONS[rule_id],
             )
         )
     return summaries

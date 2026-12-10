@@ -76,10 +76,13 @@ The backend runs the checks, stores results, calls the agent and serves the API.
 | GET /uploads/{id}/results | Rule results: one line per rule with result, severity, counts and message |
 | GET /uploads/{id}/results/{rule_id} | Affected rows for one rule |
 | GET /uploads/{id}/results.csv | Download the results table (section 5) as CSV |
-| GET /uploads/{id}/report | The AI report, or that it is not ready yet |
+| GET /uploads/{id}/report | The AI report: pending (not ready yet), ready, or failed with the reason |
+| POST /uploads/{id}/report | Try again after the report failed |
 | POST /uploads/{id}/questions | Ask the agent a question |
 
 The AI report is generated automatically after the checks finish, without the user asking. POST /uploads returns without waiting for the report.
+
+If the report cannot be generated (for example, the usage limit is reached), the API returns a "failed" status with the reason. The rule results are not affected.
 
 ## 8. Database (SQLite)
 One file, no setup. Accessed through SQLAlchemy, so it can be switched to PostgreSQL by changing one setting.
@@ -93,13 +96,20 @@ One file, no setup. Accessed through SQLAlchemy, so it can be switched to Postgr
 The uploaded file itself is not stored.
 
 ## 9. Frontend (React)
+- **Look:** calm, clean and editorial. Warm off-white background, Source Serif 4 for headings and Inter for text (free Google Fonts, bundled with the app), one muted earthy accent colour for buttons and links, generous white space, rounded cards with thin borders and no heavy shadows. It does not copy Anthropic's or Claude's logo, brand fonts or design.
+- **Status colours:** soft colours for Failed, Warning, Not run and Passed, always with the text label as well. Text meets accessibility contrast (WCAG AA).
+- **Layout:** the file picker at the top, then the warning banner (if any), then the rule results and affected rows on the left, with the AI report and question box on the right. On narrow screens they are stacked.
+- **Warning banner:** shown when a Blocking rule fails. It says some checks could not run, and gives each such rule's ID, name and message.
+- **Rule names:** users won't remember rule IDs, so the rule name (the Defect column in section 3) is always shown next to the ID, e.g. "SF04 Wrong data type": in the rule list, the affected rows table, the warning banner and the CSV export. The names are read from the rule definitions in code, not typed again in the frontend.
+- **Rule descriptions:** each rule in the list has an info icon. Hovering over it or clicking it shows a short plain-English description of the rule, based on its business rule.
 - **Sample files:** pick one of the synthetic test files instead of uploading, for demos.
 - **Upload** an OED Location CSV. The checks run straight away.
 - **Rule results:** one line per rule with its result, severity, counts (Failed, Not run, Not applicable, Passed) and message.
   - Each rule's overall result: Failed if any field failed, otherwise Not run if any was skipped, otherwise Passed.
-- **Click a rule** to see the affected rows: row, field, value, message.
-- **Export CSV:** the report on screen is the main output. A secondary button downloads the results table as CSV, one line per rule, field and row, with the columns in section 5.
+- **Click a rule** to see the affected rows: rule ID and name, row, field, value, message.
+- **Export CSV:** the report on screen is the main output. A secondary button downloads the results table as CSV, one line per rule, field and row, with the columns in section 5, plus rule_name after rule_id.
 - **AI report**, written by the agent from the rule results (section 10). It is generated automatically after the checks finish, without the user asking. The screen shows the rule results straight away and the report when it is ready.
+  - If the report fails, the screen shows "The report could not be generated" with the reason and a "Try again" button.
 - **Question box:** the user asks about the results; the agent answers.
 - Nice to have: **download** the report.
 
@@ -123,6 +133,7 @@ The uploaded file itself is not stored.
   - a rule's definition (business rule, depends on, message)
 - **Report:** what is wrong overall, the main issues (most serious first), where they cluster, and what could not be checked.
 - **Answers:** every answer gives the rule ID, the rule's output (what is wrong, in which rows, how many) and why, based on the rule's definition.
+- Whenever it mentions a rule, in the report or an answer, it gives the rule name with the ID, e.g. "SF04 Wrong data type".
 - It never calculates a figure. Every number comes from a tool result.
 - If the results can't answer a question, it says so in fixed wording: "This cannot be determined from the check results."
 - It does not fix or guess values.

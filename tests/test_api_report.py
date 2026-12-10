@@ -5,6 +5,7 @@ from helpers import ALL_FILES, upload_sample
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from exposure_check import mock_agent
 from exposure_check.db import AgentLog, save_upload
 
 
@@ -26,7 +27,7 @@ def test_returns_the_report_clearly_marked_as_mock(app, client):
     upload_id = upload_sample(client, "loc_row_errors.csv")
     response = client.get(f"/uploads/{upload_id}/report")
     assert response.status_code == 200
-    assert response.json()["ready"] is True
+    assert response.json()["status"] == "ready"
     assert response.json()["mode"] == "mock"
     assert response.json()["report"].startswith("MOCK REPORT.")
     assert response.json()["report"] == log(app)[0].answer
@@ -43,8 +44,71 @@ def test_says_when_the_report_is_not_ready_yet(app, client):
     with Session(app.state.engine) as session:
         upload_id = save_upload(session, "a.csv", "hash", 0, []).id
     response = client.get(f"/uploads/{upload_id}/report")
-    assert response.json() == {"ready": False, "mode": "mock", "report": ""}
+    assert response.json() == {"status": "pending", "mode": "mock", "report": "", "reason": ""}
 
 
-def test_unknown_upload_is_not_found(client):
-    assert client.get("/uploads/999/report").status_code == 404
+def failing_with(error):
+    def write_report():
+        raise error
+
+    return write_report
+
+
+def test_failed_report_gives_the_reason(app, client, monkeypatch):
+    error = mock_agent.AgentError("The usage limit is reached.")
+    monkeypatch.setattr(mock_agent, "write_report", failing_with(error))
+    upload_id = upload_sample(client, "loc_row_errors.csv")
+
+    assert client.get(f"/uploads/{upload_id}/report").json() == {
+        "status": "failed",
+        "mode": "mock",
+        "report": "",
+        "reason": "The usage limit is reached.",
+    }
+    [entry] = log(app)
+    assert (entry.kind, entry.answer) == ("report_failed", "The usage limit is reached.")
+
+
+def test_unexpected_error_fails_the_report_without_showing_internals(client, monkeypatch):
+    monkeypatch.setattr(mock_agent, "write_report", failing_with(RuntimeError("secret detail")))
+    upload_id = upload_sample(client, "loc_row_errors.csv")
+    report = client.get(f"/uploads/{upload_id}/report").json()
+    assert report["status"] == "failed"
+    assert report["reason"].startswith("Unexpected error.")
+    assert "secret detail" not in report["reason"]
+
+
+def test_rule_results_still_show_when_the_report_fails(client, monkeypatch):
+    monkeypatch.setattr(mock_agent, "write_report", failing_with(mock_agent.AgentError("No.")))
+    upload_id = upload_sample(client, "loc_row_errors.csv")
+    assert len(client.get(f"/uploads/{upload_id}/results").json()) == 10
+
+
+def test_trying_again_writes_the_report(client, monkeypatch):
+    with monkeypatch.context() as broken:
+        broken.setattr(mock_agent, "write_report", failing_with(mock_agent.AgentError("No.")))
+        upload_id = upload_sample(client, "loc_row_errors.csv")
+
+    response = client.post(f"/uploads/{upload_id}/report")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ready"
+    assert client.get(f"/uploads/{upload_id}/report").json() == response.json()
+
+
+def test_trying_again_can_fail_again_with_a_new_reason(client, monkeypatch):
+    monkeypatch.setattr(mock_agent, "write_report", failing_with(mock_agent.AgentError("One.")))
+    upload_id = upload_sample(client, "loc_row_errors.csv")
+    monkeypatch.setattr(mock_agent, "write_report", failing_with(mock_agent.AgentError("Two.")))
+    response = client.post(f"/uploads/{upload_id}/report")
+    assert (response.json()["status"], response.json()["reason"]) == ("failed", "Two.")
+
+
+def test_cannot_try_again_when_the_report_has_not_failed(app, client):
+    upload_id = upload_sample(client, "loc_row_errors.csv")
+    assert client.post(f"/uploads/{upload_id}/report").status_code == 409
+    assert len(log(app)) == 1
+
+
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_unknown_upload_is_not_found(client, method):
+    assert getattr(client, method)("/uploads/999/report").status_code == 404

@@ -1,0 +1,80 @@
+// Talks to the backend. Values are passed on exactly as the backend sends them.
+
+export type Outcome = 'Failed' | 'Not run' | 'Not applicable' | 'Passed'
+
+export interface Upload {
+  upload_id: number
+  file_name: string
+  row_count: number | null // null when the file could not be read
+}
+
+export interface RuleSummary {
+  rule_id: string
+  rule_name: string
+  description: string // plain English, for the info icon
+  result: Outcome
+  severity: string
+  counts: Record<Outcome, number>
+  messages: string[]
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`/api${path}`, init)
+  } catch {
+    throw new Error('Could not reach the backend. Is it running?')
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    throw new Error(
+      typeof body?.detail === 'string'
+        ? body.detail
+        : `The backend did not answer properly (error ${response.status}). Is it running?`,
+    )
+  }
+  return response.json()
+}
+
+export const getSamples = () => request<string[]>('/samples')
+
+export function createUpload(source: { sample: string } | { file: File }) {
+  const form = new FormData()
+  if ('sample' in source) form.append('sample', source.sample)
+  else form.append('file', source.file)
+  return request<Upload>('/uploads', { method: 'POST', body: form })
+}
+
+export const getResults = (id: number) => request<RuleSummary[]>(`/uploads/${id}/results`)
+
+export interface AffectedRow {
+  field: string
+  row: number | null
+  line: number | null // only for a file that cannot be read (FL01)
+  result: Outcome
+  value: string
+  message: string
+}
+
+export const getAffectedRows = (id: number, ruleId: string) =>
+  request<AffectedRow[]>(`/uploads/${id}/results/${ruleId}`)
+
+export const resultsCsvUrl = (id: number) => `/api/uploads/${id}/results.csv`
+
+export interface Report {
+  status: 'pending' | 'ready' | 'failed'
+  report: string // only when ready
+  reason: string // only when failed
+}
+
+export const getReport = (id: number) => request<Report>(`/uploads/${id}/report`)
+
+export const retryReport = (id: number) =>
+  request<Report>(`/uploads/${id}/report`, { method: 'POST' })
+
+export const askQuestion = (id: number, question: string) =>
+  request<{ answer: string }>(`/uploads/${id}/questions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question }),
+  })

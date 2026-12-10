@@ -107,5 +107,32 @@ RULES = {
     ]
 }
 
+# What each rule checks, in plain English, for the info icon on screen.
+DESCRIPTIONS = {
+    "FL01": "Checks that the file can be read: UTF-8 text, separated by commas, with "
+    "matching quotes and the same number of values on every line. If not, nothing else "
+    "is checked.",
+    "FL02": "Checks that the file has data. If there are column headings but no rows, "
+    "nothing else is checked.",
+    "FL04": "Checks that no field appears in two columns. If one does, there is no way "
+    "to tell which values to use, so no further checks run.",
+    "FL05": "Looks for columns that are not part of the OED format. Their contents are "
+    "ignored.",
+    "SF01": "Checks that every required column is in the file. If one is missing, the "
+    "checks on its values cannot run.",
+    "SF02": "Checks that every row has a value in each required column. An empty cell, "
+    "only spaces or the word NULL counts as missing. Such rows are left out of any "
+    "calculation that needs the value.",
+    "SF04": "Checks that each value is the right kind, such as a number where a number "
+    "is expected. Currency symbols, commas in numbers, text, or decimals where a whole "
+    "number is needed are flagged. Nothing is converted.",
+    "SF05": "Checks that each number is within the limits OED allows, such as a latitude "
+    "between -90 and 90. Values of the wrong kind are not checked.",
+    "SF07a": "Checks that each country, occupancy and construction code is on the "
+    "official OED list.",
+    "SF08": "Checks that each date is written as year-month-day (for example 2026-01-31) "
+    "and exists in the calendar.",
+}
+
 # If one of these fails, no later rule runs on the file.
 STOPS_THE_FILE = ("FL01", "FL02", "FL04")
