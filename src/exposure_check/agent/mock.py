@@ -73,10 +73,10 @@ def about_rule(toolbox: ToolBox, rule_id: str) -> str:
     definition = call(toolbox, "get_rule_definition", rule_id=rule_id)
     counts = f"failed {output['failed_count']}, not run {output['not_run_count']}."
     lines = [f"MOCK ANSWER. {with_name(rule_id)}: {counts}"]
-    if rows := [x["row"] for x in output["failed"] if x["row"] is not None]:
+    if rows := sorted({x["row"] for x in output["failed"] if x["row"] is not None}):
         lines.append(f"Failed in rows: {listed(rows)}.")
     lines += list(dict.fromkeys(x["message"] for x in output["failed"]))
-    if rows := [x["row"] for x in output["not_run"] if x["row"] is not None]:
+    if rows := sorted({x["row"] for x in output["not_run"] if x["row"] is not None}):
         lines.append(f"Not run in rows: {listed(rows)}.")
     lines += list(dict.fromkeys(x["message"] for x in output["not_run"]))
     lines.append(f"Why: {definition['business_rule']}")
