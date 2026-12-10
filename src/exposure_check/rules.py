@@ -121,7 +121,8 @@ DESCRIPTIONS = {
     "SF01": "Checks that every required column is in the file. If one is missing, the "
     "checks on its values cannot run.",
     "SF02": "Checks that every row has a value in each required column. An empty cell, "
-    "only spaces or the word NULL counts as missing.",
+    "only spaces or the word NULL counts as missing. Such rows are left out of any "
+    "calculation that needs the value.",
     "SF04": "Checks that each value is the right kind, such as a number where a number "
     "is expected. Currency symbols, commas in numbers, text, or decimals where a whole "
     "number is needed are flagged. Nothing is converted.",
