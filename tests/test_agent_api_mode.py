@@ -25,7 +25,7 @@ def message(content, stop_reason):
         "id": "msg_fake",
         "type": "message",
         "role": "assistant",
-        "model": "claude-opus-5-5",
+        "model": "claude-sonnet-5-5",
         "content": content,
         "stop_reason": stop_reason,
         "stop_sequence": None,
@@ -101,7 +101,7 @@ def test_sends_the_same_tools_and_instructions_as_pro_mode(toolbox, monkeypatch)
     request, body = sent[0]
     assert body["tools"] == DEFINITIONS
     assert body["system"] == SYSTEM
-    assert body["model"] == "claude-opus-5-5"
+    assert body["model"] == "claude-sonnet-5-5"
     assert body["fallbacks"] == "default"
     assert any(FAKE_KEY in value for value in request.headers.values())  # our key is used
 

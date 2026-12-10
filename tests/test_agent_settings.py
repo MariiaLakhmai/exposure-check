@@ -16,15 +16,15 @@ def env_file(tmp_path, monkeypatch):
     return path
 
 
-def test_default_is_pro_with_opus(env_file):
+def test_default_is_pro_with_sonnet(env_file):
     loaded = load_settings()
-    assert (loaded.mode, loaded.model) == ("pro", "claude-opus-5-5")
+    assert (loaded.mode, loaded.model) == ("pro", "claude-sonnet-5-5")
 
 
 def test_reads_the_env_file(env_file):
-    env_file.write_text("AI_MODE=mock\nAI_MODEL=claude-sonnet-5-5\n")
+    env_file.write_text("AI_MODE=mock\nAI_MODEL=claude-opus-5-5\n")
     loaded = load_settings()
-    assert (loaded.mode, loaded.model) == ("mock", "claude-sonnet-5-5")
+    assert (loaded.mode, loaded.model) == ("mock", "claude-opus-5-5")
 
 
 def test_reading_the_env_file_does_not_put_a_key_in_the_environment(env_file):

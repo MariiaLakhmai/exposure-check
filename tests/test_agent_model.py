@@ -15,7 +15,7 @@ def models(app):
 
 def test_report_and_answer_record_the_model(app, client, monkeypatch):
     # A mock reply names itself "mock", whatever AI_MODEL says.
-    monkeypatch.setenv("AI_MODEL", "claude-opus-5-5")
+    monkeypatch.setenv("AI_MODEL", "claude-sonnet-5-5")
     upload_id = upload_sample(client, "loc_row_errors.csv")
     answer = client.post(f"/uploads/{upload_id}/questions", json={"question": "SF04?"}).json()
 

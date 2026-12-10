@@ -9,7 +9,7 @@ from dotenv import dotenv_values
 ENV_FILE = Path(__file__).parents[3] / ".env"
 MODES = ("mock", "pro", "api")
 DEFAULT_MODE = "pro"
-DEFAULT_MODEL = "claude-opus-5-5"
+DEFAULT_MODEL = "claude-sonnet-5-5"
 
 
 @dataclass(frozen=True)
