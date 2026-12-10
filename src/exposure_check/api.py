@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
-from . import mock_agent
+from . import agent
 from .db import AgentLog, Upload, load_results, open_database, save_upload
 from .engine import run_checks
 from .reader import read_csv
@@ -153,24 +153,44 @@ def download_results(upload: ExistingUpload, session: Database) -> Response:
     )
 
 
-def write_report(engine: Engine, upload_id: int) -> None:
-    """Have the agent write the report, and log either the report or why it failed.
+UNEXPECTED = "Unexpected error. The details are in the backend's Terminal window."
 
-    For now the agent is a pre-written mock.
+
+def run_agent(engine: Engine, upload_id: int, question: str = "") -> tuple[bool, str]:
+    """Get the report or an answer from the agent, and log it with every tool call.
+
+    Returns whether it worked, and the text: the reply, or the reason it failed.
     """
+    kind = "question" if question else "report"
+    toolbox = agent.ToolBox(engine, upload_id)
     try:
-        kind, answer = "report", mock_agent.write_report()
-    except mock_agent.AgentError as error:
-        kind, answer = "report_failed", str(error)
+        settings = agent.load_settings()
+        if question:
+            text = agent.answer_question(toolbox, question, settings)
+        else:
+            text = agent.write_report(toolbox, settings)
+        worked = True
+    except agent.AgentError as error:
+        worked, text = False, str(error)
     except Exception:
-        logger.exception("The report for upload %s failed", upload_id)
-        kind = "report_failed"
-        answer = "Unexpected error. The details are in the backend's Terminal window."
+        logger.exception("The %s for upload %s failed", kind, upload_id)
+        worked, text = False, UNEXPECTED
     with Session(engine) as session:
         session.add(
-            AgentLog(upload_id=upload_id, kind=kind, question="", tool_calls=[], answer=answer)
+            AgentLog(
+                upload_id=upload_id,
+                kind=kind if worked else f"{kind}_failed",
+                question=question,
+                tool_calls=toolbox.calls,
+                answer=text,
+            )
         )
         session.commit()
+    return worked, text
+
+
+def write_report(engine: Engine, upload_id: int) -> None:
+    run_agent(engine, upload_id)
 
 
 class Report(BaseModel):
@@ -178,19 +198,26 @@ class Report(BaseModel):
     mode: str
     report: str = ""  # only when ready
     reason: str = ""  # only when failed
+    unverified_numbers: list[str] = []  # numbers in the report that no tool returned
 
 
 def latest_report(session: Session, upload_id: int) -> Report:
+    mode = agent.load_settings().mode
     entry = session.scalars(
         select(AgentLog)
         .where(AgentLog.upload_id == upload_id, AgentLog.kind.in_(["report", "report_failed"]))
         .order_by(AgentLog.id.desc())
     ).first()
     if not entry:
-        return Report(status="pending", mode="mock")
+        return Report(status="pending", mode=mode)
     if entry.kind == "report_failed":
-        return Report(status="failed", mode="mock", reason=entry.answer)
-    return Report(status="ready", mode="mock", report=entry.answer)
+        return Report(status="failed", mode=mode, reason=entry.answer)
+    return Report(
+        status="ready",
+        mode=mode,
+        report=entry.answer,
+        unverified_numbers=agent.unverified_numbers(entry.answer, entry.tool_calls),
+    )
 
 
 @router.get("/uploads/{upload_id}/report")
@@ -215,19 +242,24 @@ class Question(BaseModel):
 class Answer(BaseModel):
     mode: str
     answer: str
+    unverified_numbers: list[str] = []  # numbers in the answer that no tool returned
 
 
 @router.post("/uploads/{upload_id}/questions")
-def ask_question(body: Question, upload: ExistingUpload, session: Database) -> Answer:
-    """Ask the agent a question. For now it returns a pre-written mock."""
-    session.add(
-        AgentLog(
-            upload_id=upload.id,
-            kind="question",
-            question=body.question,
-            tool_calls=[],
-            answer=mock_agent.ANSWER,
-        )
+def ask_question(
+    request: Request, body: Question, upload: ExistingUpload, session: Database
+) -> Answer:
+    """Ask the agent a question about this upload's results."""
+    worked, text = run_agent(request.app.state.engine, upload.id, body.question)
+    if not worked:
+        raise HTTPException(503, f"The question could not be answered. {text}")
+    entry = session.scalars(
+        select(AgentLog)
+        .where(AgentLog.upload_id == upload.id, AgentLog.kind == "question")
+        .order_by(AgentLog.id.desc())
+    ).first()
+    return Answer(
+        mode=agent.load_settings().mode,
+        answer=text,
+        unverified_numbers=agent.unverified_numbers(text, entry.tool_calls, body.question),
     )
-    session.commit()
-    return Answer(mode="mock", answer=mock_agent.ANSWER)

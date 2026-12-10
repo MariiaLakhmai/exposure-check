@@ -1,7 +1,17 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from exposure_check.agent import settings
 from exposure_check.api import create_app
+
+
+@pytest.fixture(autouse=True)
+def mock_mode(tmp_path, monkeypatch):
+    """Every test runs the agent in mock mode and ignores your own .env file."""
+    monkeypatch.setattr(settings, "ENV_FILE", tmp_path / "no.env")
+    monkeypatch.setenv("AI_MODE", "mock")
+    monkeypatch.delenv("AI_MODEL", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
 
 
 @pytest.fixture

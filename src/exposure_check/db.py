@@ -56,7 +56,8 @@ class AgentLog(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     upload_id: Mapped[int] = mapped_column(ForeignKey("uploads.id"), index=True)
-    kind: Mapped[str] = mapped_column(Text)  # "report" or "question"
+    # "report" or "question"; "report_failed" or "question_failed" if the agent failed
+    kind: Mapped[str] = mapped_column(Text)
     question: Mapped[str] = mapped_column(Text)  # empty for a report
     tool_calls: Mapped[list] = mapped_column(JSON)  # each with its inputs and outputs
     answer: Mapped[str] = mapped_column(Text)

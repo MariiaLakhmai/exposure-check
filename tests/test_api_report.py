@@ -5,7 +5,7 @@ from helpers import ALL_FILES, upload_sample
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from exposure_check import mock_agent
+from exposure_check import agent
 from exposure_check.db import AgentLog, save_upload
 
 
@@ -19,7 +19,8 @@ def test_report_is_written_without_being_asked_for(app, client, file_name):
     upload_id = upload_sample(client, file_name)
     [entry] = log(app)
     assert (entry.upload_id, entry.kind, entry.question) == (upload_id, "report", "")
-    assert entry.tool_calls == []
+    assert [c["tool"] for c in entry.tool_calls] == ["get_summary", "get_failures_by_field"]
+    assert all(c["output"] for c in entry.tool_calls)
     assert entry.created_at
 
 
@@ -44,19 +45,25 @@ def test_says_when_the_report_is_not_ready_yet(app, client):
     with Session(app.state.engine) as session:
         upload_id = save_upload(session, "a.csv", "hash", 0, []).id
     response = client.get(f"/uploads/{upload_id}/report")
-    assert response.json() == {"status": "pending", "mode": "mock", "report": "", "reason": ""}
+    assert response.json() == {
+        "status": "pending",
+        "mode": "mock",
+        "report": "",
+        "reason": "",
+        "unverified_numbers": [],
+    }
 
 
 def failing_with(error):
-    def write_report():
+    def write_report(toolbox, settings):
         raise error
 
     return write_report
 
 
 def test_failed_report_gives_the_reason(app, client, monkeypatch):
-    error = mock_agent.AgentError("The usage limit is reached.")
-    monkeypatch.setattr(mock_agent, "write_report", failing_with(error))
+    error = agent.AgentError("The usage limit is reached.")
+    monkeypatch.setattr(agent, "write_report", failing_with(error))
     upload_id = upload_sample(client, "loc_row_errors.csv")
 
     assert client.get(f"/uploads/{upload_id}/report").json() == {
@@ -64,13 +71,14 @@ def test_failed_report_gives_the_reason(app, client, monkeypatch):
         "mode": "mock",
         "report": "",
         "reason": "The usage limit is reached.",
+        "unverified_numbers": [],
     }
     [entry] = log(app)
     assert (entry.kind, entry.answer) == ("report_failed", "The usage limit is reached.")
 
 
 def test_unexpected_error_fails_the_report_without_showing_internals(client, monkeypatch):
-    monkeypatch.setattr(mock_agent, "write_report", failing_with(RuntimeError("secret detail")))
+    monkeypatch.setattr(agent, "write_report", failing_with(RuntimeError("secret detail")))
     upload_id = upload_sample(client, "loc_row_errors.csv")
     report = client.get(f"/uploads/{upload_id}/report").json()
     assert report["status"] == "failed"
@@ -79,14 +87,14 @@ def test_unexpected_error_fails_the_report_without_showing_internals(client, mon
 
 
 def test_rule_results_still_show_when_the_report_fails(client, monkeypatch):
-    monkeypatch.setattr(mock_agent, "write_report", failing_with(mock_agent.AgentError("No.")))
+    monkeypatch.setattr(agent, "write_report", failing_with(agent.AgentError("No.")))
     upload_id = upload_sample(client, "loc_row_errors.csv")
     assert len(client.get(f"/uploads/{upload_id}/results").json()) == 10
 
 
 def test_trying_again_writes_the_report(client, monkeypatch):
     with monkeypatch.context() as broken:
-        broken.setattr(mock_agent, "write_report", failing_with(mock_agent.AgentError("No.")))
+        broken.setattr(agent, "write_report", failing_with(agent.AgentError("No.")))
         upload_id = upload_sample(client, "loc_row_errors.csv")
 
     response = client.post(f"/uploads/{upload_id}/report")
@@ -96,9 +104,9 @@ def test_trying_again_writes_the_report(client, monkeypatch):
 
 
 def test_trying_again_can_fail_again_with_a_new_reason(client, monkeypatch):
-    monkeypatch.setattr(mock_agent, "write_report", failing_with(mock_agent.AgentError("One.")))
+    monkeypatch.setattr(agent, "write_report", failing_with(agent.AgentError("One.")))
     upload_id = upload_sample(client, "loc_row_errors.csv")
-    monkeypatch.setattr(mock_agent, "write_report", failing_with(mock_agent.AgentError("Two.")))
+    monkeypatch.setattr(agent, "write_report", failing_with(agent.AgentError("Two.")))
     response = client.post(f"/uploads/{upload_id}/report")
     assert (response.json()["status"], response.json()["reason"]) == ("failed", "Two.")
 

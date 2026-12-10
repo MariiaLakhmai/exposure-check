@@ -13,7 +13,10 @@ export default defineConfig({
       command: 'uv run uvicorn --factory exposure_check.api:create_app --port 8100',
       cwd: '..',
       url: 'http://127.0.0.1:8100/samples',
-      env: { DATABASE_URL: `sqlite:///${join(tmpdir(), 'exposure-check-browser-tests.db')}` },
+      env: {
+        DATABASE_URL: `sqlite:///${join(tmpdir(), 'exposure-check-browser-tests.db')}`,
+        AI_MODE: 'mock', // browser tests never call the real AI
+      },
     },
     {
       // --bypass-lock lets this run while your own copy of the website is open.
