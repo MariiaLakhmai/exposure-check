@@ -96,7 +96,7 @@ One file, no setup. Accessed through SQLAlchemy, so it can be switched to Postgr
 The uploaded file itself is not stored.
 
 ## 9. Frontend (React)
-- **Rule names:** users won't remember rule IDs, so the rule name (the Defect column in section 3) is always shown next to the ID, e.g. "SF04 Wrong data type": in the rule list, the affected rows table and the CSV export.
+- **Rule names:** users won't remember rule IDs, so the rule name (the Defect column in section 3) is always shown next to the ID, e.g. "SF04 Wrong data type": in the rule list, the affected rows table and the CSV export. The names are read from the rule definitions in code, not typed again in the frontend.
 - **Rule descriptions:** each rule in the list has an info icon. Hovering over it or clicking it shows a short plain-English description of the rule, based on its business rule.
 - **Sample files:** pick one of the synthetic test files instead of uploading, for demos.
 - **Upload** an OED Location CSV. The checks run straight away.
