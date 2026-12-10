@@ -91,7 +91,7 @@ One file, no setup. Accessed through SQLAlchemy, so it can be switched to Postgr
 |---|---|
 | uploads | upload ID, file name, file hash, upload time, row count |
 | results | the results table (section 5), with the upload ID |
-| agent_log | upload ID, question or report request, each tool call with inputs and outputs, answer, time |
+| agent_log | upload ID, question or report request, each tool call with inputs and outputs, answer, model, time |
 
 The uploaded file itself is not stored.
 
@@ -111,6 +111,7 @@ The uploaded file itself is not stored.
 - **AI report**, written by the agent from the rule results (section 10). It is generated automatically after the checks finish, without the user asking. The screen shows the rule results straight away and the report when it is ready.
   - If the report fails, the screen shows "The report could not be generated" with the reason and a "Try again" button.
 - **Question box:** the user asks about the results; the agent answers.
+- Under each report and answer, the name of the model that wrote it, in small grey text.
 - Nice to have: **download** the report.
 
 ## 10. AI agent
@@ -139,6 +140,7 @@ The uploaded file itself is not stored.
 - If the results can't answer a question, it says so in fixed wording: "This cannot be determined from the check results."
 - It does not fix or guess values.
 - Every tool call, its inputs and outputs are saved in the agent_log table.
+- The model that wrote each report and answer is saved there too. The name is taken from the response itself, not from `AI_MODEL`. In mock mode it is `mock`.
 - Code checks every report and answer: each number written in digits must appear in a tool result or in the question. If one does not, the screen shows a warning naming it.
 - Code adds the rule name after any rule ID the agent gives without it.
 - If a question cannot be answered because the agent fails (for example, the usage limit is reached), the screen says why and keeps the question.
