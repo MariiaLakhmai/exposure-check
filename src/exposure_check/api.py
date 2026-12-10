@@ -90,7 +90,7 @@ class UploadCreated(BaseModel):
 def create_upload(
     session: Database,
     file: Annotated[UploadFile, File(description="An OED Location CSV")] = None,
-    sample: Annotated[str, Form(description="Or the name of a sample file")] = None,
+    sample: Annotated[str | None, Form(description="Or the name of a sample file")] = None,
 ) -> UploadCreated:
     """Upload a file or choose a sample, and run the checks. The file itself is not stored."""
     if bool(file) == bool(sample):
