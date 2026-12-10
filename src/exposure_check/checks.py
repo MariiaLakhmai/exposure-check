@@ -5,7 +5,14 @@ from dataclasses import dataclass, field
 
 from . import spec
 from .reader import CsvFile
-from .results import FAILED, PASSED, Result, make_result
+from .results import (
+    FAILED,
+    NOT_APPLICABLE,
+    PASSED,
+    Result,
+    make_result,
+    not_run,
+)
 from .rules import RULES
 
 
@@ -21,8 +28,52 @@ class FileUnderCheck:
         names = (spec.field_name(c) for c in self.csv.header)
         return {name: i for i, name in enumerate(names) if name}
 
+    def values(self, name: str) -> list[tuple[int, str]]:
+        """(data row number, exact text) for every value of a field."""
+        position = self.columns[name]
+        return [(number, row[position]) for number, row in enumerate(self.csv.rows, start=1)]
+
 
 CHECKS: dict[str, Callable[[FileUnderCheck], list[Result]]] = {}
+
+
+def is_blank(name: str, value: str) -> bool:
+    """Empty or only spaces. In a required field the text NULL also counts as blank."""
+    text = value.strip()
+    return not text or (name in spec.REQUIRED_FIELDS and text.upper() == "NULL")
+
+
+def field_results(
+    target: FileUnderCheck,
+    rule_id: str,
+    name: str,
+    judged: list[tuple[int, str, str]],
+    **message_parts,
+) -> list[Result]:
+    """Turn (row, value, result) into results table lines, filling in the rule's message."""
+    failed = [value for _, value, result in judged if result == FAILED]
+    message = ""
+    if failed:
+        parts = {key: make(failed) for key, make in message_parts.items()}
+        message = RULES[rule_id].message.format(
+            file=target.name, field=name, n=len(failed), **parts
+        )
+    return [
+        make_result(
+            target.name,
+            rule_id,
+            field=name,
+            row=row,
+            value=value,
+            result=result,
+            message=message if result == FAILED else "",
+        )
+        for row, value, result in judged
+    ]
+
+
+def nothing_to_check(target: FileUnderCheck, rule_id: str) -> list[Result]:
+    return [make_result(target.name, rule_id, result=NOT_APPLICABLE)]
 
 
 def check(rule_id: str):
@@ -106,4 +157,22 @@ def required_columns_present(target: FileUnderCheck) -> list[Result]:
                 message=message,
             )
         )
+    return results
+
+
+@check("SF02")
+def required_values_present(target: FileUnderCheck) -> list[Result]:
+    results = []
+    for name in spec.REQUIRED_FIELDS:
+        if name not in target.columns:
+            results += [
+                not_run(target.name, "SF02", "SF01", field=name, row=number)
+                for number in range(1, len(target.csv.rows) + 1)
+            ]
+            continue
+        judged = [
+            (row, value, FAILED if is_blank(name, value) else PASSED)
+            for row, value in target.values(name)
+        ]
+        results += field_results(target, "SF02", name, judged)
     return results
