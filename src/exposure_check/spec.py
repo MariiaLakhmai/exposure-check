@@ -11,6 +11,13 @@ REQUIRED_FIELDS = [
 ]
 
 
+# The code list in the OED spec that each field is checked against.
+CODE_LISTS = {
+    "CountryCode": set(_schema["country"]),
+    "OccupancyCode": set(_schema["occupancy"]),
+    "ConstructionCode": set(_schema["construction"]),
+}
+
 _TYPE_NAMES = {
     "int": "whole number",
     "smallint": "whole number",

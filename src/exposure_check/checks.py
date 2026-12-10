@@ -231,3 +231,31 @@ def numbers_are_in_range(target: FileUnderCheck) -> list[Result]:
         )
         results += sorted(found + blocked, key=lambda r: r.row)
     return results or nothing_to_check(target, "SF05")
+
+
+@check("SF07a")
+def codes_are_in_the_oed_lists(target: FileUnderCheck) -> list[Result]:
+    results = []
+    for name, codes in spec.CODE_LISTS.items():
+        if name not in target.columns:
+            if name in spec.REQUIRED_FIELDS:
+                results += [
+                    not_run(target.name, "SF07a", "SF01", field=name, row=number)
+                    for number in range(1, len(target.csv.rows) + 1)
+                ]
+            continue
+        judged = []
+        for row, value in target.values(name):
+            if is_blank(name, value):
+                judged.append((row, value, NOT_APPLICABLE))
+            else:
+                judged.append((row, value, PASSED if value in codes else FAILED))
+        results += field_results(
+            target,
+            "SF07a",
+            name,
+            judged,
+            version=lambda _: spec.VERSION,
+            values=lambda failed: ", ".join(dict.fromkeys(failed)),
+        )
+    return results or nothing_to_check(target, "SF07a")
