@@ -56,3 +56,5 @@ export interface AffectedRow {
 
 export const getAffectedRows = (id: number, ruleId: string) =>
   request<AffectedRow[]>(`/uploads/${id}/results/${ruleId}`)
+
+export const resultsCsvUrl = (id: number) => `/api/uploads/${id}/results.csv`

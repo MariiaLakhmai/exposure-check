@@ -1,5 +1,11 @@
 import { useState } from 'react'
-import { createUpload, getResults, type RuleSummary, type Upload } from './api'
+import {
+  createUpload,
+  getResults,
+  resultsCsvUrl,
+  type RuleSummary,
+  type Upload,
+} from './api'
 import { FilePicker } from './FilePicker'
 import { RuleResults } from './RuleResults'
 
@@ -53,6 +59,9 @@ export function App() {
                 ? 'row count unknown: the file could not be read'
                 : `${checked.upload.row_count} rows`}
             </p>
+            <a className="button secondary" href={resultsCsvUrl(checked.upload.upload_id)} download>
+              Export CSV
+            </a>
           </div>
           <RuleResults uploadId={checked.upload.upload_id} rules={checked.rules} />
         </div>
