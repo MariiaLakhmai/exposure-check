@@ -3,12 +3,25 @@
 Start it with:  uv run uvicorn --factory exposure_check.api:create_app
 """
 
+import csv
 import hashlib
+import io
 from collections.abc import Iterator
+from dataclasses import asdict, fields
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    FastAPI,
+    File,
+    Form,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+)
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -80,12 +93,12 @@ def create_upload(
     else:
         name, data = file.filename, file.file.read()
 
-    csv = read_csv(data)
+    table = read_csv(data)
     upload = save_upload(
         session,
         file_name=name,
         file_hash=hashlib.sha256(data).hexdigest(),
-        row_count=None if csv.bad_lines else len(csv.rows),
+        row_count=None if table.bad_lines else len(table.rows),
         results=run_checks(name, data),
     )
     return UploadCreated(upload_id=upload.id, file_name=name, row_count=upload.row_count)
@@ -107,3 +120,18 @@ def affected_rows(rule_id: str, upload: ExistingUpload, session: Database) -> li
         for r in load_results(session, upload.id)
         if r.rule_id == rule_id and r.result in (FAILED, NOT_RUN)
     ]
+
+
+@router.get("/uploads/{upload_id}/results.csv", response_class=Response)
+def download_results(upload: ExistingUpload, session: Database) -> Response:
+    """Download the results table: one line per rule, field and row."""
+    out = io.StringIO()
+    writer = csv.DictWriter(out, fieldnames=[f.name for f in fields(Result)])
+    writer.writeheader()
+    writer.writerows(asdict(r) for r in load_results(session, upload.id))
+    return Response(
+        # The byte order mark makes Excel read characters such as £ correctly.
+        content=out.getvalue().encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="results_{upload.id}.csv"'},
+    )
