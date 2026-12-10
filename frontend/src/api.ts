@@ -1,0 +1,46 @@
+// Talks to the backend. Values are passed on exactly as the backend sends them.
+
+export type Outcome = 'Failed' | 'Not run' | 'Not applicable' | 'Passed'
+
+export interface Upload {
+  upload_id: number
+  file_name: string
+  row_count: number | null // null when the file could not be read
+}
+
+export interface RuleSummary {
+  rule_id: string
+  result: Outcome
+  severity: string
+  counts: Record<Outcome, number>
+  messages: string[]
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`/api${path}`, init)
+  } catch {
+    throw new Error('Could not reach the backend. Is it running?')
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    throw new Error(
+      typeof body?.detail === 'string'
+        ? body.detail
+        : `The backend did not answer properly (error ${response.status}). Is it running?`,
+    )
+  }
+  return response.json()
+}
+
+export const getSamples = () => request<string[]>('/samples')
+
+export function createUpload(source: { sample: string } | { file: File }) {
+  const form = new FormData()
+  if ('sample' in source) form.append('sample', source.sample)
+  else form.append('file', source.file)
+  return request<Upload>('/uploads', { method: 'POST', body: form })
+}
+
+export const getResults = (id: number) => request<RuleSummary[]>(`/uploads/${id}/results`)
