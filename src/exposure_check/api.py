@@ -6,10 +6,11 @@ Start it with:  uv run uvicorn --factory exposure_check.api:create_app
 import csv
 import hashlib
 import io
+import logging
 from collections.abc import Iterator
 from dataclasses import asdict, fields
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import (
     APIRouter,
@@ -37,6 +38,7 @@ from .rules import RULES
 SAMPLES = Path(__file__).parents[2] / "testdata"
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 def create_app(database_url: str | None = None) -> FastAPI:
@@ -147,33 +149,49 @@ def download_results(upload: ExistingUpload, session: Database) -> Response:
 
 
 def write_report(engine: Engine, upload_id: int) -> None:
-    """Have the agent write the report and log it. For now it is a pre-written mock."""
+    """Have the agent write the report, and log either the report or why it failed.
+
+    For now the agent is a pre-written mock.
+    """
+    try:
+        kind, answer = "report", mock_agent.write_report()
+    except mock_agent.AgentError as error:
+        kind, answer = "report_failed", str(error)
+    except Exception:
+        logger.exception("The report for upload %s failed", upload_id)
+        kind = "report_failed"
+        answer = "Unexpected error. The details are in the backend's Terminal window."
     with Session(engine) as session:
         session.add(
-            AgentLog(
-                upload_id=upload_id,
-                kind="report",
-                question="",
-                tool_calls=[],
-                answer=mock_agent.REPORT,
-            )
+            AgentLog(upload_id=upload_id, kind=kind, question="", tool_calls=[], answer=answer)
         )
         session.commit()
 
 
 class Report(BaseModel):
-    ready: bool
+    status: Literal["pending", "ready", "failed"]
     mode: str
-    report: str  # empty until it is ready
+    report: str = ""  # only when ready
+    reason: str = ""  # only when failed
+
+
+def latest_report(session: Session, upload_id: int) -> Report:
+    entry = session.scalars(
+        select(AgentLog)
+        .where(AgentLog.upload_id == upload_id, AgentLog.kind.in_(["report", "report_failed"]))
+        .order_by(AgentLog.id.desc())
+    ).first()
+    if not entry:
+        return Report(status="pending", mode="mock")
+    if entry.kind == "report_failed":
+        return Report(status="failed", mode="mock", reason=entry.answer)
+    return Report(status="ready", mode="mock", report=entry.answer)
 
 
 @router.get("/uploads/{upload_id}/report")
 def get_report(upload: ExistingUpload, session: Database) -> Report:
-    """The AI report, or that it is not ready yet."""
-    entry = session.scalars(
-        select(AgentLog).where(AgentLog.upload_id == upload.id, AgentLog.kind == "report")
-    ).first()
-    return Report(ready=entry is not None, mode="mock", report=entry.answer if entry else "")
+    """The AI report: pending (not ready yet), ready, or failed with the reason."""
+    return latest_report(session, upload.id)
 
 
 class Question(BaseModel):
