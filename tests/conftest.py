@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from exposure_check.agent import pro, settings
+from exposure_check.agent import api_mode, pro, settings
 from exposure_check.api import create_app
 
 
@@ -17,6 +17,7 @@ def mock_mode(tmp_path, monkeypatch):
         raise AssertionError("A test tried to call the real Claude.")
 
     monkeypatch.setattr(pro, "query", no_real_calls)
+    monkeypatch.setattr(api_mode, "new_client", no_real_calls)
 
 
 @pytest.fixture

@@ -1,6 +1,6 @@
 """The AI agent (section 10 of the requirements). It reads results; it never runs a check."""
 
-from . import mock, pro
+from . import api_mode, mock, pro
 from .errors import AgentError
 from .output_checks import add_rule_names, unverified_numbers
 from .prompts import REPORT_REQUEST
@@ -35,5 +35,5 @@ def _run(toolbox: ToolBox, question: str, settings: Settings) -> str:
     elif settings.mode == "pro":
         text = pro.reply(toolbox, question or REPORT_REQUEST, settings)
     else:
-        raise AgentError(f"{settings.mode} mode is not built yet.")
+        text = api_mode.reply(toolbox, question or REPORT_REQUEST, settings)
     return add_rule_names(text.strip())
