@@ -179,3 +179,16 @@ th { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
   font-size: 0.85rem;
   cursor: auto;
 }
+
+.banner {
+  margin-top: 1.75rem;
+  padding: 1.1rem 1.75rem;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border: 1px solid #d9bd74;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.banner p { margin: 0; }
+.banner ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+.banner li + li { margin-top: 0.4rem; }

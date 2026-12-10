@@ -16,7 +16,7 @@ test('before a file is chosen', async ({ page }) => {
   expect(await problems(page)).toEqual([])
 })
 
-// Between them these show every status colour.
+// Between them these show every status colour. The last one also has the warning banner.
 for (const file of ['loc_row_errors.csv', 'loc_blank_optional.csv', 'loc_fl02_header_only.csv']) {
   test(`results, affected rows, report and an answer: ${file}`, async ({ page }) => {
     await checkSample(page, file)

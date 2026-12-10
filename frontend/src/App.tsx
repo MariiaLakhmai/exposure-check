@@ -4,6 +4,7 @@ import { FilePicker } from './FilePicker'
 import { QuestionBox } from './QuestionBox'
 import { ReportPanel } from './ReportPanel'
 import { RuleResults } from './RuleResults'
+import { WarningBanner } from './WarningBanner'
 
 interface Checked {
   upload: Upload
@@ -47,6 +48,7 @@ export function App() {
       {checked && (
         // The key starts everything below afresh for each new upload.
         <div key={checked.upload.upload_id}>
+          <WarningBanner rules={checked.rules} />
           <div className="columns">
             <div>
               <RuleResults upload={checked.upload} rules={checked.rules} />
