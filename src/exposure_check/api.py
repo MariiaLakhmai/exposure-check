@@ -22,7 +22,7 @@ from fastapi import (
     Response,
     UploadFile,
 )
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from . import mock_agent
@@ -157,3 +157,28 @@ def write_report(upload: ExistingUpload, session: Database) -> Report:
     )
     session.commit()
     return Report(mode="mock", report=mock_agent.REPORT)
+
+
+class Question(BaseModel):
+    question: str = Field(pattern=r"\S", examples=["Which fields have the most errors?"])
+
+
+class Answer(BaseModel):
+    mode: str
+    answer: str
+
+
+@router.post("/uploads/{upload_id}/questions")
+def ask_question(body: Question, upload: ExistingUpload, session: Database) -> Answer:
+    """Ask the agent a question. For now it returns a pre-written mock."""
+    session.add(
+        AgentLog(
+            upload_id=upload.id,
+            kind="question",
+            question=body.question,
+            tool_calls=[],
+            answer=mock_agent.ANSWER,
+        )
+    )
+    session.commit()
+    return Answer(mode="mock", answer=mock_agent.ANSWER)
