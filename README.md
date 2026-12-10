@@ -41,7 +41,7 @@ Six layers. Governance applies across all of them rather than sitting on top.
 
 ## In this version
 
-- **Ten file and field checks** on an OED Location file, for example: the file cannot be read, a required column or value is missing, a value has the wrong data type or is out of range, a code is not in the OED list, a date is invalid.
+- **10 file and field checks** on an OED Location file, for example: the file cannot be read, a required column or value is missing, a value has the wrong data type or is out of range, a code is not in the OED list, a date is invalid.
 - **A web app**, shown in the demo video: pick a sample file or upload one, see the rule results, click a rule to see the rows, read the AI report and ask questions.
 - **A React frontend, a FastAPI backend and a SQLite database** that stores results and the agent's log. The uploaded file itself is not stored.
 - **An AI agent** that writes the report and answers questions using only figures from the checks.
