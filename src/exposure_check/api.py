@@ -23,18 +23,10 @@ from fastapi import (
     UploadFile,
 )
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import mock_agent
-from .db import (
-    AgentLog,
-    Approval,
-    Upload,
-    load_results,
-    open_database,
-    save_upload,
-)
+from .db import AgentLog, Upload, load_results, open_database, save_upload
 from .engine import run_checks
 from .reader import read_csv
 from .results import FAILED, NOT_RUN, Result, RuleSummary, summarise
@@ -190,22 +182,3 @@ def ask_question(body: Question, upload: ExistingUpload, session: Database) -> A
     )
     session.commit()
     return Answer(mode="mock", answer=mock_agent.ANSWER)
-
-
-class Approved(BaseModel):
-    upload_id: int
-    approved_at: str
-
-
-@router.post("/uploads/{upload_id}/approve")
-def approve_report(upload: ExistingUpload, session: Database) -> Approved:
-    """Approve the report. Approving it again keeps the first approval time."""
-    report = select(AgentLog).where(AgentLog.upload_id == upload.id, AgentLog.kind == "report")
-    if not session.scalars(report).first():
-        raise HTTPException(409, "There is no report to approve yet. Write the report first.")
-    approval = session.get(Approval, upload.id)
-    if not approval:
-        approval = Approval(upload_id=upload.id)
-        session.add(approval)
-        session.commit()
-    return Approved(upload_id=upload.id, approved_at=approval.approved_at)

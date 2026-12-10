@@ -13,9 +13,9 @@ def engine(tmp_path):
     return open_database(f"sqlite:///{tmp_path / 'test.db'}")
 
 
-def test_database_has_the_four_tables(engine):
+def test_database_has_the_tables_in_section_8(engine):
     assert sorted(inspect(engine).get_table_names()) == [
-        "agent_log", "approvals", "results", "uploads",
+        "agent_log", "results", "uploads",
     ]  # fmt: skip
 
 

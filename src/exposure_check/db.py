@@ -1,4 +1,4 @@
-"""The database: the four tables in section 8 of the requirements."""
+"""The database: the tables in section 8 of the requirements."""
 
 import os
 from dataclasses import asdict, fields
@@ -61,13 +61,6 @@ class AgentLog(Base):
     tool_calls: Mapped[list] = mapped_column(JSON)  # each with its inputs and outputs
     answer: Mapped[str] = mapped_column(Text)
     created_at: Mapped[str] = mapped_column(Text, default=utc_now)
-
-
-class Approval(Base):
-    __tablename__ = "approvals"
-
-    upload_id: Mapped[int] = mapped_column(ForeignKey("uploads.id"), primary_key=True)
-    approved_at: Mapped[str] = mapped_column(Text, default=utc_now)
 
 
 def open_database(url: str | None = None) -> Engine:
