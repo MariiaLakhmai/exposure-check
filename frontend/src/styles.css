@@ -202,3 +202,5 @@ th { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
   font-size: 0.9rem;
 }
 .answers .number-warning { margin: 0.4rem 0; }
+
+.model-name, .answers .model-name { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.8rem; }

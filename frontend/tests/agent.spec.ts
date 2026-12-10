@@ -47,3 +47,13 @@ test('a question that could not be answered says why and stays in the box', asyn
   await expect(questions(page).getByRole('alert')).toHaveText(reason)
   await expect(page.getByLabel('Your question')).toHaveValue('Why?')
 })
+
+test('shows the model under the report and under each answer', async ({ page }) => {
+  await checkSample(page, 'loc_row_errors.csv')
+  await expect(report(page).getByText('Model: mock')).toBeVisible()
+  await ask(page, 'Which rows fail SF04?')
+  await ask(page, 'Which fields have the most errors?')
+  await expect(questions(page).getByText('Model: mock')).toHaveCount(2)
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
+  expect(violations).toEqual([])
+})
