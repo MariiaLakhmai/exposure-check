@@ -162,14 +162,15 @@ def run_agent(engine: Engine, upload_id: int, question: str = "") -> tuple[bool,
     Returns whether it worked, and the text: the reply, or the reason it failed.
     """
     kind = "question" if question else "report"
+    model = None  # only a reply names its model
     toolbox = agent.ToolBox(engine, upload_id)
     try:
         settings = agent.load_settings()
         if question:
-            text = agent.answer_question(toolbox, question, settings)
+            reply = agent.answer_question(toolbox, question, settings)
         else:
-            text = agent.write_report(toolbox, settings)
-        worked = True
+            reply = agent.write_report(toolbox, settings)
+        worked, text, model = True, reply.text, reply.model or None
     except agent.AgentError as error:
         worked, text = False, str(error)
     except Exception:
@@ -183,6 +184,7 @@ def run_agent(engine: Engine, upload_id: int, question: str = "") -> tuple[bool,
                 question=question,
                 tool_calls=toolbox.calls,
                 answer=text,
+                model=model,
             )
         )
         session.commit()
@@ -198,6 +200,7 @@ class Report(BaseModel):
     mode: str
     report: str = ""  # only when ready
     reason: str = ""  # only when failed
+    model: str = ""  # the model that wrote the report, if known
     unverified_numbers: list[str] = []  # numbers in the report that no tool returned
 
 
@@ -216,6 +219,7 @@ def latest_report(session: Session, upload_id: int) -> Report:
         status="ready",
         mode=mode,
         report=entry.answer,
+        model=entry.model or "",
         unverified_numbers=agent.unverified_numbers(entry.answer, entry.tool_calls),
     )
 
@@ -242,6 +246,7 @@ class Question(BaseModel):
 class Answer(BaseModel):
     mode: str
     answer: str
+    model: str = ""  # the model that wrote the answer, if known
     unverified_numbers: list[str] = []  # numbers in the answer that no tool returned
 
 
@@ -261,5 +266,6 @@ def ask_question(
     return Answer(
         mode=agent.load_settings().mode,
         answer=text,
+        model=entry.model or "",
         unverified_numbers=agent.unverified_numbers(text, entry.tool_calls, body.question),
     )

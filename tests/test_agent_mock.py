@@ -26,7 +26,7 @@ def cites(text: str, rule_id: str) -> bool:
 @pytest.mark.parametrize("file_name, question, rule_ids", QUESTIONS)
 def test_fixed_questions(tmp_path, file_name, question, rule_ids):
     toolbox = toolbox_for(tmp_path, file_name)
-    answer = answer_question(toolbox, question, load_settings())
+    answer = answer_question(toolbox, question, load_settings()).text
 
     assert unverified_numbers(answer, toolbox.calls, question) == []
     if not rule_ids:
@@ -39,7 +39,7 @@ def test_fixed_questions(tmp_path, file_name, question, rule_ids):
 @pytest.mark.parametrize("file_name", ALL_FILES)
 def test_report_on_every_file(tmp_path, file_name):
     toolbox = toolbox_for(tmp_path, file_name)
-    report = write_report(toolbox, load_settings())
+    report = write_report(toolbox, load_settings()).text
 
     assert report.startswith("MOCK REPORT.")
     assert unverified_numbers(report, toolbox.calls) == []

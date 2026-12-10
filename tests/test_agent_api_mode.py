@@ -81,7 +81,7 @@ def test_runs_the_tools_claude_asks_for_and_returns_its_reply(toolbox, monkeypat
         tool_use(("get_summary", {}), ("get_failed_rows", {"rule_id": "SF04"})),
         text("SF04 failed in rows 5, 6, 7 and 8."),
     )
-    answer = answer_question(toolbox, "Which rows?", load_settings())
+    answer = answer_question(toolbox, "Which rows?", load_settings()).text
     assert answer == "SF04 Wrong data type failed in rows 5, 6, 7 and 8."
     assert [c["tool"] for c in toolbox.calls] == ["get_summary", "get_failed_rows"]
 
@@ -154,3 +154,9 @@ def test_stops_if_claude_never_finishes(toolbox, monkeypatch):
     fake_api(monkeypatch, *[tool_use(("get_summary", {}))] * api_mode.MAX_TURNS)
     with pytest.raises(AgentError, match="too many steps"):
         write_report(toolbox, load_settings())
+
+
+def test_model_is_the_one_named_in_the_response(toolbox, monkeypatch):
+    # As when a fallback model replies in place of the one asked for.
+    fake_api(monkeypatch, {**text("Fine."), "model": "claude-model-that-replied"})
+    assert write_report(toolbox, load_settings()).model == "claude-model-that-replied"

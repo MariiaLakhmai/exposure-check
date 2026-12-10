@@ -4,11 +4,13 @@ from . import api_mode, mock, pro
 from .errors import AgentError
 from .output_checks import add_rule_names, unverified_numbers
 from .prompts import REPORT_REQUEST
+from .reply import Reply
 from .settings import MODES, Settings, load_settings
 from .tools import ToolBox
 
 __all__ = [
     "AgentError",
+    "Reply",
     "Settings",
     "ToolBox",
     "answer_question",
@@ -18,22 +20,22 @@ __all__ = [
 ]
 
 
-def write_report(toolbox: ToolBox, settings: Settings) -> str:
+def write_report(toolbox: ToolBox, settings: Settings) -> Reply:
     return _run(toolbox, "", settings)
 
 
-def answer_question(toolbox: ToolBox, question: str, settings: Settings) -> str:
+def answer_question(toolbox: ToolBox, question: str, settings: Settings) -> Reply:
     return _run(toolbox, question, settings)
 
 
-def _run(toolbox: ToolBox, question: str, settings: Settings) -> str:
+def _run(toolbox: ToolBox, question: str, settings: Settings) -> Reply:
     """Get the report (no question) or an answer, in the mode chosen in the settings."""
     if settings.mode not in MODES:
         raise AgentError(f"AI_MODE must be mock, pro or api, not '{settings.mode}'.")
     if settings.mode == "mock":
-        text = mock.reply(toolbox, question)
+        reply = mock.reply(toolbox, question)
     elif settings.mode == "pro":
-        text = pro.reply(toolbox, question or REPORT_REQUEST, settings)
+        reply = pro.reply(toolbox, question or REPORT_REQUEST, settings)
     else:
-        text = api_mode.reply(toolbox, question or REPORT_REQUEST, settings)
-    return add_rule_names(text.strip())
+        reply = api_mode.reply(toolbox, question or REPORT_REQUEST, settings)
+    return Reply(add_rule_names(reply.text.strip()), reply.model)

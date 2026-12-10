@@ -50,6 +50,7 @@ def test_says_when_the_report_is_not_ready_yet(app, client):
         "mode": "mock",
         "report": "",
         "reason": "",
+        "model": "",
         "unverified_numbers": [],
     }
 
@@ -71,6 +72,7 @@ def test_failed_report_gives_the_reason(app, client, monkeypatch):
         "mode": "mock",
         "report": "",
         "reason": "The usage limit is reached.",
+        "model": "",
         "unverified_numbers": [],
     }
     [entry] = log(app)

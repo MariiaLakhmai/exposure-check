@@ -52,7 +52,7 @@ def fake_claude(monkeypatch, *messages, raises=None):
 
 def test_returns_claudes_reply_with_rule_names_added(toolbox, monkeypatch):
     fake_claude(monkeypatch, result("SF04 failed."))
-    assert write_report(toolbox, load_settings()) == "SF04 Wrong data type failed."
+    assert write_report(toolbox, load_settings()).text == "SF04 Wrong data type failed."
 
 
 def test_sends_the_report_request_or_the_question(toolbox, monkeypatch):
@@ -137,3 +137,19 @@ def test_works_from_inside_the_web_server(client, monkeypatch):
     report = client.get(f"/uploads/{upload['upload_id']}/report").json()
     assert (report["status"], report["mode"]) == ("ready", "pro")
     assert report["report"] == "SF04 Wrong data type failed."
+
+
+def test_model_is_the_one_named_in_claudes_message(toolbox, monkeypatch):
+    # Different from the setting, to show that the setting is not what gets recorded.
+    fake_claude(
+        monkeypatch,
+        AssistantMessage(content=[], model="claude-model-that-replied"),
+        result("Fine."),
+    )
+    assert load_settings().model == "claude-opus-5-5"
+    assert write_report(toolbox, load_settings()).model == "claude-model-that-replied"
+
+
+def test_model_is_left_empty_if_claude_does_not_name_one(toolbox, monkeypatch):
+    fake_claude(monkeypatch, result("Fine."))
+    assert write_report(toolbox, load_settings()).model == ""

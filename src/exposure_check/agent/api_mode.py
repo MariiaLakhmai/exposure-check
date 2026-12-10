@@ -7,6 +7,7 @@ import anthropic
 
 from .errors import AgentError
 from .prompts import SYSTEM
+from .reply import Reply
 from .settings import DEFAULT_MODEL, Settings
 from .tools import DEFINITIONS, ToolBox, ToolError
 
@@ -18,7 +19,7 @@ def new_client(api_key: str) -> anthropic.Anthropic:
     return anthropic.Anthropic(api_key=api_key)
 
 
-def reply(toolbox: ToolBox, request: str, settings: Settings) -> str:
+def reply(toolbox: ToolBox, request: str, settings: Settings) -> Reply:
     if not settings.api_key:
         raise AgentError("API mode needs ANTHROPIC_API_KEY in .env, and none is set.")
     try:
@@ -35,7 +36,7 @@ def reply(toolbox: ToolBox, request: str, settings: Settings) -> str:
         raise AgentError("Could not reach the Claude API. Check your connection.") from None
 
 
-def _loop(client: anthropic.Anthropic, toolbox: ToolBox, request: str, model: str) -> str:
+def _loop(client: anthropic.Anthropic, toolbox: ToolBox, request: str, model: str) -> Reply:
     """Send the request, run the tools Claude asks for, and repeat until it replies."""
     extra = {}
     if model == DEFAULT_MODEL:
@@ -63,7 +64,8 @@ def _loop(client: anthropic.Anthropic, toolbox: ToolBox, request: str, model: st
             text = "".join(b.text for b in response.content if b.type == "text")
             if not text.strip():
                 raise AgentError("Claude sent an empty reply.")
-            return text
+            # response.model, not the one asked for: a fallback model may have replied.
+            return Reply(text, response.model)
         # Send Claude's turn back unchanged, with the results of all its tool calls.
         messages.append({"role": "assistant", "content": response.content})
         results = [_run(toolbox, b) for b in response.content if b.type == "tool_use"]

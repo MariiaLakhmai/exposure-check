@@ -4,14 +4,17 @@ import json
 
 from .output_checks import RULE_ID
 from .prompts import CANNOT_BE_DETERMINED
+from .reply import Reply
 from .tools import ToolBox, with_name
 
+MODEL = "mock"  # the name a mock reply gives as its model
 SEVERITY_ORDER = ("Blocking", "Error", "Warning")
 
 
-def reply(toolbox: ToolBox, question: str) -> str:
+def reply(toolbox: ToolBox, question: str) -> Reply:
     """The report if there is no question, otherwise an answer to it."""
-    return answer(toolbox, question) if question else report(toolbox)
+    text = answer(toolbox, question) if question else report(toolbox)
+    return Reply(text, MODEL)
 
 
 def call(toolbox: ToolBox, name: str, **arguments) -> dict:

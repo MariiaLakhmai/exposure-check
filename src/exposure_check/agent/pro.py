@@ -24,6 +24,7 @@ from claude_agent_sdk import (
 
 from .errors import AgentError
 from .prompts import SYSTEM
+from .reply import Reply
 from .settings import Settings
 from .tools import DEFINITIONS, ToolBox, ToolError
 
@@ -43,7 +44,7 @@ REASONS = {
 logger = logging.getLogger(__name__)
 
 
-def reply(toolbox: ToolBox, request: str, settings: Settings) -> str:
+def reply(toolbox: ToolBox, request: str, settings: Settings) -> Reply:
     if "ANTHROPIC_API_KEY" in os.environ or settings.api_key:
         raise AgentError(
             "ANTHROPIC_API_KEY is set, which would bill the API instead of using your "
@@ -87,16 +88,20 @@ def options(toolbox: ToolBox, model: str, folder: str) -> ClaudeAgentOptions:
     )
 
 
-async def _ask(toolbox: ToolBox, request: str, settings: Settings) -> str:
+async def _ask(toolbox: ToolBox, request: str, settings: Settings) -> Reply:
     result: ResultMessage | None = None
     problem = ""
+    model = ""  # stays empty if Claude's messages do not name one
     with tempfile.TemporaryDirectory() as folder:
         try:
             async for message in query(
                 prompt=request, options=options(toolbox, settings.model, folder)
             ):
-                if isinstance(message, AssistantMessage) and message.error:
-                    problem = message.error
+                if isinstance(message, AssistantMessage):
+                    if message.error:
+                        problem = message.error
+                    else:
+                        model = message.model
                 elif isinstance(message, RateLimitEvent):
                     if message.rate_limit_info.status == "rejected":
                         problem = "rate_limit"
@@ -109,7 +114,7 @@ async def _ask(toolbox: ToolBox, request: str, settings: Settings) -> str:
             logger.exception("The Claude Agent SDK reported an error")
 
     if result and not result.is_error and result.result:
-        return result.result
+        return Reply(result.result, model)
     reason = REASONS.get(problem, "Claude could not complete the reply.")
     if result and result.is_error and result.result:
         reason += f' Claude said: "{result.result[:200]}"'

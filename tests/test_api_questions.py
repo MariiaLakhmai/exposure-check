@@ -50,7 +50,7 @@ def test_a_failed_question_says_why_and_is_logged(app, client, monkeypatch):
 
 
 def test_warns_about_a_number_no_tool_returned(client, monkeypatch):
-    monkeypatch.setattr(agent, "answer_question", lambda *_: "There are 4321987 problems.")
+    monkeypatch.setattr(agent, "answer_question", lambda *_: agent.Reply("There are 4321987 problems.", "mock"))
     upload_id = upload_sample(client, "loc_row_errors.csv")
     response = client.post(f"/uploads/{upload_id}/questions", json={"question": QUESTION})
     assert response.json()["unverified_numbers"] == ["4321987"]

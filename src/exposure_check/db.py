@@ -5,7 +5,16 @@ from dataclasses import asdict, fields
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import JSON, Engine, ForeignKey, Text, create_engine, select
+from sqlalchemy import (
+    JSON,
+    Engine,
+    ForeignKey,
+    Text,
+    create_engine,
+    inspect,
+    select,
+    text,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 from .results import Result
@@ -61,6 +70,8 @@ class AgentLog(Base):
     question: Mapped[str] = mapped_column(Text)  # empty for a report
     tool_calls: Mapped[list] = mapped_column(JSON)  # each with its inputs and outputs
     answer: Mapped[str] = mapped_column(Text)
+    # The model named in the response. Empty if the agent failed, and in older entries.
+    model: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[str] = mapped_column(Text, default=utc_now)
 
 
@@ -71,7 +82,15 @@ def open_database(url: str | None = None) -> Engine:
     """
     engine = create_engine(url or os.environ.get("DATABASE_URL") or DEFAULT_URL)
     Base.metadata.create_all(engine)
+    _add_model_column(engine)
     return engine
+
+
+def _add_model_column(engine: Engine) -> None:
+    """Add agent_log.model to a database made before it existed. Nothing else changes."""
+    if "model" not in {c["name"] for c in inspect(engine).get_columns("agent_log")}:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE agent_log ADD COLUMN model TEXT"))
 
 
 def save_upload(
