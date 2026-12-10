@@ -66,3 +66,20 @@ def no_duplicate_columns(target: FileUnderCheck) -> list[Result]:
         )
         for name in duplicates
     ]
+
+
+@check("FL05")
+def only_oed_columns(target: FileUnderCheck) -> list[Result]:
+    unknown = [c for c in target.csv.header if spec.field_name(c) is None]
+    if not unknown:
+        return [make_result(target.name, "FL05")]
+    return [
+        make_result(
+            target.name,
+            "FL05",
+            field=column,
+            result=FAILED,
+            message=RULES["FL05"].message.format(col=column),
+        )
+        for column in unknown
+    ]
