@@ -160,6 +160,8 @@ All tests pass at every step.
 - An invalid date is reported by SF08 only, not by SF04 as well.
 - If a required column is missing, SF02 is Not run for that field and still runs on the other required fields.
 - SF02 treats the text NULL (any capitals) as blank. N/A, NA and other text are kept as real values and judged by the type and code checks.
+- Empty lines at the end of a file are ignored. An empty line between data rows is a malformed row (FL01).
+- Files must be UTF-8, with or without a byte order mark (Excel adds one). Any other encoding fails FL01.
 
 ### Reporting
 - Row numbers are data rows: row 1 is the first row under the header. FL01 is the exception and reports line numbers in the file (the header is line 1).

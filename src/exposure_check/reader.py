@@ -15,7 +15,15 @@ class CsvFile:
 
 
 def read_csv(data: bytes) -> CsvFile:
-    """Return the header and rows, or the line numbers that cannot be read."""
+    """Return the header and rows, or the line numbers that cannot be read.
+
+    Only UTF-8 is accepted, with or without a byte order mark.
+    """
+    # UTF-16 and UTF-32 are full of zero bytes, which a UTF-8 CSV never contains.
+    # Without this check some of them would decode as UTF-8 and be read as nonsense.
+    if b"\x00" in data:
+        return CsvFile(bad_lines=[1])
+
     undecodable = []
     for number, line in enumerate(data.split(b"\n"), start=1):
         try:

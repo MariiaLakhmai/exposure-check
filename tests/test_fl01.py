@@ -12,3 +12,10 @@ def test_fl01_message_counts_bad_rows_and_gives_first_line():
     assert first.message == (
         "Cannot read loc_fl01_ragged_rows.csv: 2 malformed rows (first at line 3)."
     )
+
+
+@pytest.mark.parametrize("file_name", ["loc_blank_lines_at_end.csv", "loc_utf8_bom.csv"])
+def test_fl01_accepts_empty_lines_at_the_end_and_a_byte_order_mark(file_name):
+    results = run_file(file_name)
+    assert "Failed" not in {r.result for r in results}
+    assert {r.row for r in results if r.rule_id == "SF02"} == {1, 2, 3}

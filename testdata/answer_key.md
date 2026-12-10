@@ -79,6 +79,16 @@ FL01, FL02, FL04 and SF01 should pass on this file.
 | loc_fl04_exact_duplicate_column.csv | — | 1 | BuildingTIV | FL04 | two columns both named `BuildingTIV` | Stop |
 | loc_sf01_missing_column.csv | — | 1 | LocCurrency | SF01 | required column absent | Fail the file for LocCurrency; checks that depend on it are not run |
 | loc_sf01_missing_countrycode.csv | — | 1 | CountryCode | SF01 | required column absent | Fail the file for CountryCode; SF02 and SF07a are not run for it |
+| loc_blank_line_between_rows.csv | — | 3 | — (whole row) | FL01 | empty line between data rows | Stop. 1 malformed row, line 3 |
+| loc_fl01_utf16.csv | — | 1 | — (whole file) | FL01 | saved as UTF-16, not UTF-8 | Stop. 1 malformed row, line 1 |
+| loc_fl01_utf16_no_bom.csv | — | 1 | — (whole file) | FL01 | saved as UTF-16 without a byte order mark | Stop. 1 malformed row, line 1 |
+
+## Files that must be accepted
+
+| File | What is unusual | Expected behaviour |
+|---|---|---|
+| loc_blank_lines_at_end.csv | two empty lines after the last row | Ignored. 3 rows, no rule fails |
+| loc_utf8_bom.csv | UTF-8 with a byte order mark, as Excel saves it | Read normally. 3 rows, no rule fails |
 
 ## Expected result of every rule, by file
 
@@ -276,6 +286,81 @@ FL01, FL02, FL04 and SF01 should pass on this file.
 | SF05 | Passed |
 | SF07a | Passed on the other code fields. Not run (SF01) for CountryCode |
 | SF08 | Passed |
+
+### loc_blank_line_between_rows.csv
+
+| Rule | Expected result |
+|---|---|
+| FL01 | Failed: 1 malformed rows, lines 3 |
+| FL02 | Not run (FL01) |
+| FL04 | Not run (FL01) |
+| FL05 | Not run (FL01) |
+| SF01 | Not run (FL01) |
+| SF02 | Not run (FL01) |
+| SF04 | Not run (FL01) |
+| SF05 | Not run (FL01) |
+| SF07a | Not run (FL01) |
+| SF08 | Not run (FL01) |
+
+### loc_fl01_utf16.csv
+
+| Rule | Expected result |
+|---|---|
+| FL01 | Failed: 1 malformed rows, lines 1 |
+| FL02 | Not run (FL01) |
+| FL04 | Not run (FL01) |
+| FL05 | Not run (FL01) |
+| SF01 | Not run (FL01) |
+| SF02 | Not run (FL01) |
+| SF04 | Not run (FL01) |
+| SF05 | Not run (FL01) |
+| SF07a | Not run (FL01) |
+| SF08 | Not run (FL01) |
+
+### loc_blank_lines_at_end.csv
+
+| Rule | Expected result |
+|---|---|
+| FL01 | Passed |
+| FL02 | Passed |
+| FL04 | Passed |
+| FL05 | Passed |
+| SF01 | Passed |
+| SF02 | Passed |
+| SF04 | Passed |
+| SF05 | Passed |
+| SF07a | Passed |
+| SF08 | Passed |
+
+### loc_utf8_bom.csv
+
+| Rule | Expected result |
+|---|---|
+| FL01 | Passed |
+| FL02 | Passed |
+| FL04 | Passed |
+| FL05 | Passed |
+| SF01 | Passed |
+| SF02 | Passed |
+| SF04 | Passed |
+| SF05 | Passed |
+| SF07a | Passed |
+| SF08 | Passed |
+
+### loc_fl01_utf16_no_bom.csv
+
+| Rule | Expected result |
+|---|---|
+| FL01 | Failed: 1 malformed rows, lines 1 |
+| FL02 | Not run (FL01) |
+| FL04 | Not run (FL01) |
+| FL05 | Not run (FL01) |
+| SF01 | Not run (FL01) |
+| SF02 | Not run (FL01) |
+| SF04 | Not run (FL01) |
+| SF05 | Not run (FL01) |
+| SF07a | Not run (FL01) |
+| SF08 | Not run (FL01) |
 
 ### How to read these results
 
