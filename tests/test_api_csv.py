@@ -4,10 +4,10 @@ import csv
 import io
 
 import pytest
-from helpers import ALL_FILES, run_file, upload_sample
+from helpers import ALL_FILES, rule_names, run_file, upload_sample
 
 COLUMNS = [
-    "file", "rule_id", "field", "row", "line",
+    "file", "rule_id", "rule_name", "field", "row", "line",
     "result", "severity", "blocked_by", "value", "message",
 ]  # fmt: skip
 
@@ -26,8 +26,13 @@ def test_download_is_the_whole_results_table(client, file_name):
     assert response.status_code == 200
     reader = csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"), newline=""))
     assert reader.fieldnames == COLUMNS
+    names = rule_names()
     assert list(reader) == [
-        {column: as_text(getattr(r, column)) for column in COLUMNS} for r in run_file(file_name)
+        {
+            column: names[r.rule_id] if column == "rule_name" else as_text(getattr(r, column))
+            for column in COLUMNS
+        }
+        for r in run_file(file_name)
     ]
 
 

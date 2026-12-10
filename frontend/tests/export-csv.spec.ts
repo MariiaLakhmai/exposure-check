@@ -10,6 +10,7 @@ test('Export CSV downloads the results table', async ({ page }) => {
   const file = await download
   expect(file.suggestedFilename()).toMatch(/^results_\d+\.csv$/)
   const text = readFileSync(await file.path(), 'utf-8')
-  expect(text).toContain('file,rule_id,field,row,line,result,severity,blocked_by,value,message')
+  expect(text).toContain('file,rule_id,rule_name,field,row,line,result,severity,blocked_by,value,message')
+  expect(text).toContain('SF04,Wrong data type')
   expect(text).toContain('£260000')
 })

@@ -135,11 +135,16 @@ def affected_rows(rule_id: str, upload: ExistingUpload, session: Database) -> li
 
 @router.get("/uploads/{upload_id}/results.csv", response_class=Response)
 def download_results(upload: ExistingUpload, session: Database) -> Response:
-    """Download the results table: one line per rule, field and row."""
+    """Download the results table: one line per rule, field and row, with the rule name."""
+    columns = [f.name for f in fields(Result)]
+    columns.insert(columns.index("rule_id") + 1, "rule_name")
     out = io.StringIO()
-    writer = csv.DictWriter(out, fieldnames=[f.name for f in fields(Result)])
+    writer = csv.DictWriter(out, fieldnames=columns)
     writer.writeheader()
-    writer.writerows(asdict(r) for r in load_results(session, upload.id))
+    writer.writerows(
+        {**asdict(r), "rule_name": RULES[r.rule_id].defect}
+        for r in load_results(session, upload.id)
+    )
     return Response(
         # The byte order mark makes Excel read characters such as £ correctly.
         content=out.getvalue().encode("utf-8-sig"),
