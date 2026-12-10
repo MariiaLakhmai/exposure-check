@@ -64,7 +64,7 @@ th { font-size: 0.8rem; color: #566074; }
 .rule { cursor: pointer; }
 .rule:hover { background: #f2f5fc; }
 .rule button { background: none; border: 0; padding: 0; color: #1f4fbf; font-weight: 600; text-align: left; }
-.rule > td:first-child { min-width: 13rem; }
+.rule > td:first-child { min-width: 17.5rem; }
 
 .result { white-space: nowrap; border-radius: 999px; padding: 0.05rem 0.55rem; font-weight: 600; font-size: 0.85rem; }
 .result.failed { background: #fde4e4; color: #96151a; }
@@ -84,3 +84,26 @@ th { font-size: 0.8rem; color: #566074; }
 .answers li + li { margin-top: 1rem; }
 .answers p { margin: 0.2rem 0; white-space: pre-wrap; }
 .question { font-weight: 600; }
+
+.info { display: inline-block; margin-left: 0.4rem; }
+.rule .info button {
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 1px solid #1f4fbf;
+  border-radius: 50%;
+  font: italic 700 0.75rem/1 Georgia, serif;
+  text-align: center;
+}
+.tip {
+  position: fixed;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 20rem;
+  max-width: calc(100vw - 1rem);
+  padding: 0.6rem 0.75rem;
+  background: #1a2230;
+  color: #fff;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  cursor: auto;
+}

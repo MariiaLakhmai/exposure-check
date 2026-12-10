@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react'
 import { AffectedRows } from './AffectedRows'
 import type { Outcome, RuleSummary } from './api'
+import { InfoTip } from './InfoTip'
 import { ResultBadge } from './ResultBadge'
 
 const COUNTS: Outcome[] = ['Failed', 'Not run', 'Not applicable', 'Passed']
@@ -39,6 +40,7 @@ export function RuleResults({ uploadId, rules }: { uploadId: number; rules: Rule
                     <button type="button" aria-expanded={open === rule.rule_id}>
                       {open === rule.rule_id ? '▾' : '▸'} {rule.rule_id} {rule.rule_name}
                     </button>
+                    <InfoTip label={`About ${rule.rule_id} ${rule.rule_name}`} text={rule.description} />
                   </td>
                   <td data-testid="result">
                     <ResultBadge result={rule.result} />

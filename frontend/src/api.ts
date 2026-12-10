@@ -11,6 +11,7 @@ export interface Upload {
 export interface RuleSummary {
   rule_id: string
   rule_name: string
+  description: string // plain English, for the info icon
   result: Outcome
   severity: string
   counts: Record<Outcome, number>
