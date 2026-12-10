@@ -1,0 +1,171 @@
+# Answer key
+
+Every error deliberately planted in the synthetic test files. Field definitions and codes are from OED 5.0.0, as shipped with ods-tools.
+
+**Row** is the data row: row 1 is the first row under the header. **Line** is the line in the file as a text editor shows it (the header is line 1). Reports use the data row; only FL01 reports line numbers.
+
+## loc_clean.csv
+
+20 rows. No planted errors. No rule should fail.
+
+## loc_row_errors.csv
+
+20 rows. One planted error per row in rows 2–18. Rows 1, 19 and 20 are clean.
+
+| File | Row | Line | Field | Rule | Planted value | What is wrong |
+|---|---|---|---|---|---|---|
+| loc_row_errors.csv | 2 | 3 | LocNumber | SF02 | (empty) | blank |
+| loc_row_errors.csv | 3 | 4 | LocCurrency | SF02 | (empty) | blank |
+| loc_row_errors.csv | 4 | 5 | LocPerilsCovered | SF02 | (3 spaces) | whitespace only |
+| loc_row_errors.csv | 5 | 6 | BuildingTIV | SF04 | `£260000` | currency symbol |
+| loc_row_errors.csv | 6 | 7 | ContentsTIV | SF04 | `60,000` | thousands separator |
+| loc_row_errors.csv | 7 | 8 | YearBuilt | SF04 | `1978.5` | decimal in a whole-number field |
+| loc_row_errors.csv | 8 | 9 | OtherTIV | SF04 | `unknown` | text in a number field |
+| loc_row_errors.csv | 9 | 10 | Latitude | SF05 | `95.2000` | above max 90 |
+| loc_row_errors.csv | 10 | 11 | Longitude | SF05 | `-200.0000` | below min -180 |
+| loc_row_errors.csv | 11 | 12 | BuildingTIV | SF05 | `-5000` | below min 0 |
+| loc_row_errors.csv | 12 | 13 | NumberOfStoreys | SF05 | `-5` | below min -3 |
+| loc_row_errors.csv | 13 | 14 | CountryCode | SF07a | `ZZ` | not a country code |
+| loc_row_errors.csv | 14 | 15 | OccupancyCode | SF07a | `9999` | not an occupancy code |
+| loc_row_errors.csv | 15 | 16 | ConstructionCode | SF07a | `4321` | not a construction code |
+| loc_row_errors.csv | 16 | 17 | LocInceptionDate | SF08 | `01/01/2026` | wrong format |
+| loc_row_errors.csv | 17 | 18 | LocExpiryDate | SF08 | `2026-02-30` | date does not exist |
+| loc_row_errors.csv | 18 | 19 | LocInceptionDate | SF08 | `2026-13-01` | month 13 does not exist |
+| loc_row_errors.csv | — (column) | 1 | BrokerNotes | FL05 | extra column | not an OED field |
+
+Expected counts:
+
+| Rule | Findings | Rows |
+|---|---|---|
+| SF02 | 3 | 2, 3, 4 |
+| SF04 | 4 | 5, 6, 7, 8 |
+| SF05 | 4 | 9, 10, 11, 12 |
+| SF07a | 3 | 13, 14, 15 |
+| SF08 | 3 | 16, 17, 18 |
+| FL05 | 1 | (column, not a row) |
+
+FL01, FL02, FL04 and SF01 should pass on this file.
+
+## Small files (file-level errors)
+
+| File | Row | Line | Field | Rule | What is wrong | Expected behaviour |
+|---|---|---|---|---|---|---|
+| loc_fl01_ragged_rows.csv | 2 | 3 | — (whole row) | FL01 | 19 values, header has 18 | Stop. 2 malformed rows, first at line 3 |
+| loc_fl01_ragged_rows.csv | 4 | 5 | — (whole row) | FL01 | 17 values, header has 18 | (counted above) |
+| loc_fl02_header_only.csv | — | 1 | — | FL02 | header, no rows | Report and skip the file |
+| loc_fl04_duplicate_column.csv | — | 1 | BuildingTIV | FL04 | columns `BuildingTIV` and `buildingtiv` | Stop |
+| loc_fl04_exact_duplicate_column.csv | — | 1 | BuildingTIV | FL04 | two columns both named `BuildingTIV` | Stop |
+| loc_sf01_missing_column.csv | — | 1 | LocCurrency | SF01 | required column absent | Fail the file for LocCurrency; checks that depend on it are not run |
+
+## Expected result of every rule, by file
+
+### loc_clean.csv
+
+| Rule | Expected result |
+|---|---|
+| FL01 | Passed |
+| FL02 | Passed |
+| FL04 | Passed |
+| FL05 | Passed |
+| SF01 | Passed |
+| SF02 | Passed |
+| SF04 | Passed |
+| SF05 | Passed |
+| SF07a | Passed |
+| SF08 | Passed |
+
+### loc_row_errors.csv
+
+| Rule | Expected result |
+|---|---|
+| FL01 | Passed |
+| FL02 | Passed |
+| FL04 | Passed |
+| FL05 | Failed: column BrokerNotes |
+| SF01 | Passed |
+| SF02 | Failed: rows 2, 3, 4 |
+| SF04 | Failed: rows 5, 6, 7, 8 |
+| SF05 | Failed: rows 9, 10, 11, 12. Not run (SF04) on rows 5, 6, 7, 8 |
+| SF07a | Failed: rows 13, 14, 15 |
+| SF08 | Failed: rows 16, 17, 18 |
+
+### loc_fl01_ragged_rows.csv
+
+| Rule | Expected result |
+|---|---|
+| FL01 | Failed: 2 malformed rows, lines 3 and 5 |
+| FL02 | Not run (FL01) |
+| FL04 | Not run (FL01) |
+| FL05 | Not run (FL01) |
+| SF01 | Not run (FL01) |
+| SF02 | Not run (FL01) |
+| SF04 | Not run (FL01) |
+| SF05 | Not run (FL01) |
+| SF07a | Not run (FL01) |
+| SF08 | Not run (FL01) |
+
+### loc_fl02_header_only.csv
+
+| Rule | Expected result |
+|---|---|
+| FL01 | Passed |
+| FL02 | Failed |
+| FL04 | Not run (FL02) |
+| FL05 | Not run (FL02) |
+| SF01 | Not run (FL02) |
+| SF02 | Not run (FL02) |
+| SF04 | Not run (FL02) |
+| SF05 | Not run (FL02) |
+| SF07a | Not run (FL02) |
+| SF08 | Not run (FL02) |
+
+### loc_fl04_duplicate_column.csv
+
+| Rule | Expected result |
+|---|---|
+| FL01 | Passed |
+| FL02 | Passed |
+| FL04 | Failed: BuildingTIV |
+| FL05 | Not run (FL04) |
+| SF01 | Not run (FL04) |
+| SF02 | Not run (FL04) |
+| SF04 | Not run (FL04) |
+| SF05 | Not run (FL04) |
+| SF07a | Not run (FL04) |
+| SF08 | Not run (FL04) |
+
+### loc_fl04_exact_duplicate_column.csv
+
+| Rule | Expected result |
+|---|---|
+| FL01 | Passed |
+| FL02 | Passed |
+| FL04 | Failed: BuildingTIV |
+| FL05 | Not run (FL04) |
+| SF01 | Not run (FL04) |
+| SF02 | Not run (FL04) |
+| SF04 | Not run (FL04) |
+| SF05 | Not run (FL04) |
+| SF07a | Not run (FL04) |
+| SF08 | Not run (FL04) |
+
+### loc_sf01_missing_column.csv
+
+| Rule | Expected result |
+|---|---|
+| FL01 | Passed |
+| FL02 | Passed |
+| FL04 | Passed |
+| FL05 | Passed |
+| SF01 | Failed: LocCurrency |
+| SF02 | Passed on the other required fields. Not run (SF01) for LocCurrency |
+| SF04 | Passed |
+| SF05 | Passed |
+| SF07a | Passed |
+| SF08 | Passed |
+
+### How to read these results
+
+- When FL01, FL02 or FL04 fails, the file is stopped or skipped, so every later rule is Not run.
+- SF05 is Not run only for the value that failed SF04. Other numeric values in the same row are still range-checked.
+- Bad dates are reported by SF08 only, not also by SF04.
