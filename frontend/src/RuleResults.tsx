@@ -45,7 +45,9 @@ export function RuleResults({ uploadId, rules }: { uploadId: number; rules: Rule
                   <td data-testid="result">
                     <ResultBadge result={rule.result} />
                   </td>
-                  <td data-testid="severity">{rule.severity}</td>
+                  <td data-testid="severity">
+                    <span className={`severity ${rule.severity.toLowerCase()}`}>{rule.severity}</span>
+                  </td>
                   {COUNTS.map((name) => (
                     <td key={name} className="number" data-testid={`count-${name}`}>
                       {rule.counts[name]}
