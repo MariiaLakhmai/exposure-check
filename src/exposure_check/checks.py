@@ -3,6 +3,7 @@
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date
 
 from . import spec
 from .reader import CsvFile
@@ -81,6 +82,16 @@ NUMBER_PATTERNS = {
     "whole number": re.compile(r"[+-]?[0-9]+"),
     "number": re.compile(r"[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?"),
 }
+
+
+def is_real_date(value: str) -> bool:
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
 
 
 def check(rule_id: str):
@@ -259,3 +270,19 @@ def codes_are_in_the_oed_lists(target: FileUnderCheck) -> list[Result]:
             values=lambda failed: ", ".join(dict.fromkeys(failed)),
         )
     return results or nothing_to_check(target, "SF07a")
+
+
+@check("SF08")
+def dates_are_valid(target: FileUnderCheck) -> list[Result]:
+    results = []
+    for name in target.columns:
+        if spec.data_type(name) != "date":
+            continue
+        judged = []
+        for row, value in target.values(name):
+            if is_blank(name, value):
+                judged.append((row, value, NOT_APPLICABLE))
+            else:
+                judged.append((row, value, PASSED if is_real_date(value) else FAILED))
+        results += field_results(target, "SF08", name, judged)
+    return results or nothing_to_check(target, "SF08")
