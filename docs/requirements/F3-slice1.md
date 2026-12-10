@@ -75,6 +75,7 @@ The backend runs the checks, stores results, calls the agent and serves the API.
 | POST /uploads | Upload a file or choose a sample; run the checks; return an upload ID |
 | GET /uploads/{id}/results | Rule results: one line per rule with result, severity, counts and message |
 | GET /uploads/{id}/results/{rule_id} | Affected rows for one rule |
+| GET /uploads/{id}/results.csv | Download the results table (section 5) as CSV |
 | POST /uploads/{id}/report | Ask the agent to write the report |
 | POST /uploads/{id}/questions | Ask the agent a question |
 | POST /uploads/{id}/approve | Approve the report |
@@ -97,6 +98,7 @@ The uploaded file itself is not stored.
 - **Rule results:** one line per rule with its result, severity, counts (Failed, Not run, Not applicable, Passed) and message.
   - Each rule's overall result: Failed if any field failed, otherwise Not run if any was skipped, otherwise Passed.
 - **Click a rule** to see the affected rows: row, field, value, message.
+- **Export CSV:** the report on screen is the main output. A secondary button downloads the results table as CSV, one line per rule, field and row, with the columns in section 5.
 - **AI report**, written by the agent from the rule results (section 10).
 - **Question box:** the user asks about the results; the agent answers.
 - **Approve** the report.
