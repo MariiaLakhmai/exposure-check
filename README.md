@@ -32,7 +32,7 @@ Six layers. Governance applies across all of them rather than sitting on top.
 |---|---|---|
 | **Data** | What the user uploads, and what is kept | File intake, file hash, SQLite database (results, agent log) |
 | **Context** | What the system knows about the domain | Rule definitions, OED specification and code lists, report and answer formats |
-| **Execution** | Code that does the exact work | FastAPI backend, file reader (ods-tools), rules engine, tools the agent can call |
+| **Execution** | Code that does the exact work | FastAPI backend, custom file reader, rules engine, tools the agent can call |
 | **Intelligence** | AI that investigates and explains | Agent that writes the report and answers questions |
 | **Interface** | How the user works with it | React frontend: upload, report, question box and export |
 | **Governance** (across all) | What is checked and logged | Output checks (every figure traced to a tool result), audit log of every agent step, no secrets in the code |
@@ -42,7 +42,7 @@ Six layers. Governance applies across all of them rather than sitting on top.
 ## In this version
 
 - **10 file and field checks** on an OED Location file, for example: the file cannot be read, a required column or value is missing, a value has the wrong data type or is out of range, a code is not in the OED list, a date is invalid.
-- **A web app**, shown in the demo video: pick a sample file or upload one, see the rule results, click a rule to see the rows, read the AI report and ask questions.
+- **A web app** running locally, pick a sample file or upload one, see the rule results, click a rule to see the rows, read the AI report and ask questions.
 - **A React frontend, a FastAPI backend and a SQLite database** that stores results and the agent's log. The uploaded file itself is not stored.
 - **An AI agent** that writes the report and answers questions using only figures from the checks.
 
@@ -51,7 +51,7 @@ Full details: [docs/requirements/F3-slice1.md](docs/requirements/F3-slice1.md).
 ## Built with
 
 - Python 3.12, managed with [uv](https://docs.astral.sh/uv/)
-- [ods-tools](https://github.com/OasisLMF/ODS_Tools) from Oasis LMF, for the OED specification and code lists
+- [ods-tools](https://github.com/OasisLMF/ODS_Tools) from Oasis LMF, for the OED field rules and code lists only.
 - [React](https://react.dev), for the frontend
 - [FastAPI](https://fastapi.tiangolo.com), for the backend
 - SQLite, for the database
