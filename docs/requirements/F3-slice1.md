@@ -76,10 +76,13 @@ The backend runs the checks, stores results, calls the agent and serves the API.
 | GET /uploads/{id}/results | Rule results: one line per rule with result, severity, counts and message |
 | GET /uploads/{id}/results/{rule_id} | Affected rows for one rule |
 | GET /uploads/{id}/results.csv | Download the results table (section 5) as CSV |
-| GET /uploads/{id}/report | The AI report, or that it is not ready yet |
+| GET /uploads/{id}/report | The AI report: pending (not ready yet), ready, or failed with the reason |
+| POST /uploads/{id}/report | Try again after the report failed |
 | POST /uploads/{id}/questions | Ask the agent a question |
 
 The AI report is generated automatically after the checks finish, without the user asking. POST /uploads returns without waiting for the report.
+
+If the report cannot be generated (for example, the usage limit is reached), the API returns a "failed" status with the reason. The rule results are not affected.
 
 ## 8. Database (SQLite)
 One file, no setup. Accessed through SQLAlchemy, so it can be switched to PostgreSQL by changing one setting.
@@ -100,6 +103,7 @@ The uploaded file itself is not stored.
 - **Click a rule** to see the affected rows: row, field, value, message.
 - **Export CSV:** the report on screen is the main output. A secondary button downloads the results table as CSV, one line per rule, field and row, with the columns in section 5.
 - **AI report**, written by the agent from the rule results (section 10). It is generated automatically after the checks finish, without the user asking. The screen shows the rule results straight away and the report when it is ready.
+  - If the report fails, the screen shows "The report could not be generated" with the reason and a "Try again" button.
 - **Question box:** the user asks about the results; the agent answers.
 - Nice to have: **download** the report.
 
