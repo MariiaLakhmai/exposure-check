@@ -14,6 +14,8 @@ def test_sf01_message_names_the_missing_field():
         if r.rule_id == "SF01" and r.result == "Failed"
     ]
     assert [r.message for r in failed] == [
-        "Required column LocCurrency is missing from loc_sf01_missing_column.csv. "
-        "Checks that depend on it were not run."
+        (
+            "Required column LocCurrency is missing from loc_sf01_missing_column.csv. "
+            "Checks that depend on it were not run."
+        )
     ]
