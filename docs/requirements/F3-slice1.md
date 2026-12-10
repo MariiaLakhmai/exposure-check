@@ -125,7 +125,8 @@ The uploaded file itself is not stored.
 - The tools are defined once and used by both `pro` and `api`.
 - `ANTHROPIC_API_KEY` must not be set in `pro` mode, or the SDK would bill the API instead.
 - `api` mode is tested with fake API responses only. No real API calls are made until I switch it on.
-- The model name is set in `.env`.
+- The model name is set in `.env` as `AI_MODEL`. If it is not set, `claude-opus-5-5`.
+- The agent can use only its own read-only tools: no files, Terminal or web.
 - It works only through tools: code functions that read the results from the database and the rule definitions in section 3. For example:
   - summary per rule (result and counts)
   - failures by field
@@ -138,6 +139,9 @@ The uploaded file itself is not stored.
 - If the results can't answer a question, it says so in fixed wording: "This cannot be determined from the check results."
 - It does not fix or guess values.
 - Every tool call, its inputs and outputs are saved in the agent_log table.
+- Code checks every report and answer: each number written in digits must appear in a tool result or in the question. If one does not, the screen shows a warning naming it.
+- Code adds the rule name after any rule ID the agent gives without it.
+- If a question cannot be answered because the agent fails (for example, the usage limit is reached), the screen says why and keeps the question.
 
 ## 11. Integrations
 - **ods-tools:** OED field definitions and code lists.
