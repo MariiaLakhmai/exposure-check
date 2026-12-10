@@ -65,6 +65,8 @@ export interface Report {
   status: 'pending' | 'ready' | 'failed'
   report: string // only when ready
   reason: string // only when failed
+  model?: string // the model that wrote the report
+  unverified_numbers?: string[] // numbers in the report that are not in the check results
 }
 
 export const getReport = (id: number) => request<Report>(`/uploads/${id}/report`)
@@ -73,7 +75,7 @@ export const retryReport = (id: number) =>
   request<Report>(`/uploads/${id}/report`, { method: 'POST' })
 
 export const askQuestion = (id: number, question: string) =>
-  request<{ answer: string }>(`/uploads/${id}/questions`, {
+  request<{ answer: string; model?: string; unverified_numbers?: string[] }>(`/uploads/${id}/questions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ question }),

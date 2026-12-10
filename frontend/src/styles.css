@@ -192,3 +192,15 @@ th { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
 .banner p { margin: 0; }
 .banner ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
 .banner li + li { margin-top: 0.4rem; }
+
+.number-warning {
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.9rem;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+.answers .number-warning { margin: 0.4rem 0; }
+
+.model-name, .answers .model-name { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.8rem; }

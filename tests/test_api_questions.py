@@ -1,10 +1,11 @@
-"""POST /uploads/{id}/questions (mock until step 4)."""
+"""POST /uploads/{id}/questions"""
 
 import pytest
 from helpers import upload_sample
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from exposure_check import agent
 from exposure_check.db import AgentLog
 
 QUESTION = "Which fields have the most errors?"
@@ -27,6 +28,32 @@ def test_question_and_answer_are_logged(app, client):
         assert (entry.upload_id, entry.kind) == (upload_id, "question")
         assert (entry.question, entry.answer) == (QUESTION, answer)
         assert entry.created_at
+        assert [c["tool"] for c in entry.tool_calls] == ["get_failures_by_field"]
+
+
+def test_a_failed_question_says_why_and_is_logged(app, client, monkeypatch):
+    def fail(toolbox, question, settings):
+        raise agent.AgentError("The usage limit is reached.")
+
+    monkeypatch.setattr(agent, "answer_question", fail)
+    upload_id = upload_sample(client, "loc_row_errors.csv")
+    response = client.post(f"/uploads/{upload_id}/questions", json={"question": QUESTION})
+    assert response.status_code == 503
+    assert response.json()["detail"] == (
+        "The question could not be answered. The usage limit is reached."
+    )
+    with Session(app.state.engine) as session:
+        entry = session.scalars(
+            select(AgentLog).where(AgentLog.kind == "question_failed")
+        ).one()
+        assert (entry.question, entry.answer) == (QUESTION, "The usage limit is reached.")
+
+
+def test_warns_about_a_number_no_tool_returned(client, monkeypatch):
+    monkeypatch.setattr(agent, "answer_question", lambda *_: agent.Reply("There are 4321987 problems.", "mock"))
+    upload_id = upload_sample(client, "loc_row_errors.csv")
+    response = client.post(f"/uploads/{upload_id}/questions", json={"question": QUESTION})
+    assert response.json()["unverified_numbers"] == ["4321987"]
 
 
 @pytest.mark.parametrize("body", [{}, {"question": ""}, {"question": "   "}])
