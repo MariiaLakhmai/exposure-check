@@ -134,6 +134,11 @@ def failures_by_field(results: list[Result]) -> dict:
             for name, lines in sorted(fields.items(), key=lambda f: (-len(f[1]), f[0]))
         ],
         "fields_with_failures": len(fields),
+        # Counted here so the agent never has to work out "the other N fields".
+        "number_of_fields_by_failure_count": [
+            {"failures_each": n, "number_of_fields": count}
+            for n, count in sorted(Counter(map(len, fields.values())).items(), reverse=True)
+        ],
         "rows_with_more_than_one_failure": [
             {"row": row, "failures": n} for row, n in sorted(per_row.items()) if n > 1
         ][:MAX_LINES],

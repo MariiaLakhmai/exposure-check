@@ -127,3 +127,13 @@ def test_missing_claude_code_is_explained(toolbox, monkeypatch):
     fake_claude(monkeypatch, raises=CLINotFoundError())
     with pytest.raises(AgentError, match="Claude Code was not found"):
         write_report(toolbox, load_settings())
+
+
+def test_works_from_inside_the_web_server(client, monkeypatch):
+    """The backend calls the agent from a worker thread; the fake checks that path."""
+    monkeypatch.setenv("AI_MODE", "pro")
+    fake_claude(monkeypatch, result("SF04 failed."))
+    upload = client.post("/uploads", data={"sample": "loc_row_errors.csv"}).json()
+    report = client.get(f"/uploads/{upload['upload_id']}/report").json()
+    assert (report["status"], report["mode"]) == ("ready", "pro")
+    assert report["report"] == "SF04 Wrong data type failed."

@@ -49,6 +49,15 @@ def test_failures_by_field_puts_the_worst_field_first(tmp_path):
     assert building["rules"] == ["SF04 Wrong data type", "SF05 Outside OED valid range"]
 
 
+def test_counts_how_many_fields_have_each_number_of_failures(tmp_path):
+    output = call(toolbox_for(tmp_path, "loc_row_errors.csv"), "get_failures_by_field")
+    assert output["fields_with_failures"] == 16
+    assert output["number_of_fields_by_failure_count"] == [
+        {"failures_each": 2, "number_of_fields": 2},
+        {"failures_each": 1, "number_of_fields": 14},
+    ]
+
+
 def test_rule_definition_comes_from_the_requirements(tmp_path):
     output = call(toolbox_for(tmp_path, "loc_clean.csv"), "get_rule_definition", rule_id="SF05")
     assert output["rule_name"] == "Outside OED valid range"
