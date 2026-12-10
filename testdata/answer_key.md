@@ -46,12 +46,24 @@ Expected counts:
 
 FL01, FL02, FL04 and SF01 should pass on this file.
 
+## loc_null_and_na.csv
+
+3 rows. The text NULL counts as blank. NA is the country code for Namibia, so row 3 is clean.
+
+| File | Row | Line | Field | Rule | Planted value | What is wrong |
+|---|---|---|---|---|---|---|
+| loc_null_and_na.csv | 1 | 2 | LocCurrency | SF02 | `NULL` | NULL counts as blank |
+| loc_null_and_na.csv | 2 | 3 | LocNumber | SF02 | `null` | NULL counts as blank, in any capitals |
+
 ## Small files (file-level errors)
 
 | File | Row | Line | Field | Rule | What is wrong | Expected behaviour |
 |---|---|---|---|---|---|---|
 | loc_fl01_ragged_rows.csv | 2 | 3 | — (whole row) | FL01 | 19 values, header has 18 | Stop. 2 malformed rows, first at line 3 |
 | loc_fl01_ragged_rows.csv | 4 | 5 | — (whole row) | FL01 | 17 values, header has 18 | (counted above) |
+| loc_fl01_bad_encoding.csv | 2 | 3 | — (whole row) | FL01 | not UTF-8 text (a Latin-1 pound sign) | Stop. 1 malformed row, line 3 |
+| loc_fl01_semicolon.csv | — | 1 | — (whole file) | FL01 | separated by semicolons, not commas | Stop. 1 malformed row, line 1 |
+| loc_fl01_broken_quoting.csv | 2 | 3 | — (whole row) | FL01 | text after a closing quote | Stop. 1 malformed row, line 3 |
 | loc_fl02_header_only.csv | — | 1 | — | FL02 | header, no rows | Report and skip the file |
 | loc_fl04_duplicate_column.csv | — | 1 | BuildingTIV | FL04 | columns `BuildingTIV` and `buildingtiv` | Stop |
 | loc_fl04_exact_duplicate_column.csv | — | 1 | BuildingTIV | FL04 | two columns both named `BuildingTIV` | Stop |
@@ -159,6 +171,66 @@ FL01, FL02, FL04 and SF01 should pass on this file.
 | FL05 | Passed |
 | SF01 | Failed: LocCurrency |
 | SF02 | Passed on the other required fields. Not run (SF01) for LocCurrency |
+| SF04 | Passed |
+| SF05 | Passed |
+| SF07a | Passed |
+| SF08 | Passed |
+
+### loc_fl01_bad_encoding.csv
+
+| Rule | Expected result |
+|---|---|
+| FL01 | Failed: 1 malformed rows, lines 3 |
+| FL02 | Not run (FL01) |
+| FL04 | Not run (FL01) |
+| FL05 | Not run (FL01) |
+| SF01 | Not run (FL01) |
+| SF02 | Not run (FL01) |
+| SF04 | Not run (FL01) |
+| SF05 | Not run (FL01) |
+| SF07a | Not run (FL01) |
+| SF08 | Not run (FL01) |
+
+### loc_fl01_semicolon.csv
+
+| Rule | Expected result |
+|---|---|
+| FL01 | Failed: 1 malformed rows, lines 1 |
+| FL02 | Not run (FL01) |
+| FL04 | Not run (FL01) |
+| FL05 | Not run (FL01) |
+| SF01 | Not run (FL01) |
+| SF02 | Not run (FL01) |
+| SF04 | Not run (FL01) |
+| SF05 | Not run (FL01) |
+| SF07a | Not run (FL01) |
+| SF08 | Not run (FL01) |
+
+### loc_fl01_broken_quoting.csv
+
+| Rule | Expected result |
+|---|---|
+| FL01 | Failed: 1 malformed rows, lines 3 |
+| FL02 | Not run (FL01) |
+| FL04 | Not run (FL01) |
+| FL05 | Not run (FL01) |
+| SF01 | Not run (FL01) |
+| SF02 | Not run (FL01) |
+| SF04 | Not run (FL01) |
+| SF05 | Not run (FL01) |
+| SF07a | Not run (FL01) |
+| SF08 | Not run (FL01) |
+
+### loc_null_and_na.csv
+
+| Rule | Expected result |
+|---|---|
+| FL01 | Passed |
+| FL02 | Passed |
+| FL04 | Passed |
+| FL05 | Passed |
+| SF01 | Passed |
+| SF02 | Failed: rows 1, 2 |
 | SF04 | Passed |
 | SF05 | Passed |
 | SF07a | Passed |
