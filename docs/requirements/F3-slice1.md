@@ -96,12 +96,14 @@ One file, no setup. Accessed through SQLAlchemy, so it can be switched to Postgr
 The uploaded file itself is not stored.
 
 ## 9. Frontend (React)
+- **Rule names:** users won't remember rule IDs, so the rule name (the Defect column in section 3) is always shown next to the ID, e.g. "SF04 Wrong data type": in the rule list, the affected rows table and the CSV export.
+- **Rule descriptions:** each rule in the list has an info icon. Hovering over it or clicking it shows a short plain-English description of the rule, based on its business rule.
 - **Sample files:** pick one of the synthetic test files instead of uploading, for demos.
 - **Upload** an OED Location CSV. The checks run straight away.
 - **Rule results:** one line per rule with its result, severity, counts (Failed, Not run, Not applicable, Passed) and message.
   - Each rule's overall result: Failed if any field failed, otherwise Not run if any was skipped, otherwise Passed.
-- **Click a rule** to see the affected rows: row, field, value, message.
-- **Export CSV:** the report on screen is the main output. A secondary button downloads the results table as CSV, one line per rule, field and row, with the columns in section 5.
+- **Click a rule** to see the affected rows: rule ID and name, row, field, value, message.
+- **Export CSV:** the report on screen is the main output. A secondary button downloads the results table as CSV, one line per rule, field and row, with the columns in section 5, plus rule_name after rule_id.
 - **AI report**, written by the agent from the rule results (section 10). It is generated automatically after the checks finish, without the user asking. The screen shows the rule results straight away and the report when it is ready.
   - If the report fails, the screen shows "The report could not be generated" with the reason and a "Try again" button.
 - **Question box:** the user asks about the results; the agent answers.
@@ -127,6 +129,7 @@ The uploaded file itself is not stored.
   - a rule's definition (business rule, depends on, message)
 - **Report:** what is wrong overall, the main issues (most serious first), where they cluster, and what could not be checked.
 - **Answers:** every answer gives the rule ID, the rule's output (what is wrong, in which rows, how many) and why, based on the rule's definition.
+- Whenever it mentions a rule, in the report or an answer, it gives the rule name with the ID, e.g. "SF04 Wrong data type".
 - It never calculates a figure. Every number comes from a tool result.
 - If the results can't answer a question, it says so in fixed wording: "This cannot be determined from the check results."
 - It does not fix or guess values.
