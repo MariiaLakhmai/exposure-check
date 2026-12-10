@@ -3,11 +3,18 @@
 Start it with:  uv run uvicorn --factory exposure_check.api:create_app
 """
 
+import hashlib
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
-from .db import open_database
+from .db import open_database, save_upload
+from .engine import run_checks
+from .reader import read_csv
 
 SAMPLES = Path(__file__).parents[2] / "testdata"
 
@@ -21,6 +28,14 @@ def create_app(database_url: str | None = None) -> FastAPI:
     return app
 
 
+def get_session(request: Request) -> Iterator[Session]:
+    with Session(request.app.state.engine) as session:
+        yield session
+
+
+Database = Annotated[Session, Depends(get_session)]
+
+
 def sample_names() -> list[str]:
     return sorted(p.name for p in SAMPLES.glob("*.csv"))
 
@@ -29,3 +44,36 @@ def sample_names() -> list[str]:
 def list_samples() -> list[str]:
     """List the synthetic sample files."""
     return sample_names()
+
+
+class UploadCreated(BaseModel):
+    upload_id: int
+    file_name: str
+    row_count: int | None
+
+
+@router.post("/uploads", status_code=201)
+def create_upload(
+    session: Database,
+    file: Annotated[UploadFile, File(description="An OED Location CSV")] = None,
+    sample: Annotated[str, Form(description="Or the name of a sample file")] = None,
+) -> UploadCreated:
+    """Upload a file or choose a sample, and run the checks. The file itself is not stored."""
+    if bool(file) == bool(sample):
+        raise HTTPException(400, "Send either a file or the name of a sample, not both.")
+    if sample:
+        if sample not in sample_names():
+            raise HTTPException(404, f"There is no sample file called '{sample}'.")
+        name, data = sample, (SAMPLES / sample).read_bytes()
+    else:
+        name, data = file.filename, file.file.read()
+
+    csv = read_csv(data)
+    upload = save_upload(
+        session,
+        file_name=name,
+        file_hash=hashlib.sha256(data).hexdigest(),
+        row_count=None if csv.bad_lines else len(csv.rows),
+        results=run_checks(name, data),
+    )
+    return UploadCreated(upload_id=upload.id, file_name=name, row_count=upload.row_count)
