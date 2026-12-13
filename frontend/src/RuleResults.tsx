@@ -10,10 +10,10 @@ export function RuleResults({ upload, rules }: { upload: Upload; rules: RuleSumm
   const [open, setOpen] = useState('') // the rule whose rows are showing
 
   return (
-    <section className="card" aria-label="Rule results">
+    <section className="card" aria-label="Check results">
       <div className="summary">
         <div>
-          <h2>Rule results</h2>
+          <h2>Check results</h2>
           <p>
             <strong data-testid="file-name">{upload.file_name}</strong>
             {' · '}
@@ -22,7 +22,7 @@ export function RuleResults({ upload, rules }: { upload: Upload; rules: RuleSumm
               : `${upload.row_count} rows`}
           </p>
         </div>
-        <a className="button secondary" href={resultsCsvUrl(upload.upload_id)} download>
+        <a className="button secondary" href={resultsCsvUrl(upload.oed_set_id)} download>
           Export CSV
         </a>
       </div>
@@ -74,7 +74,7 @@ export function RuleResults({ upload, rules }: { upload: Upload; rules: RuleSumm
             {open === rule.rule_id && (
               // Focusable so that a keyboard user can scroll a wide table sideways.
               <div className="affected table-scroll" data-testid={`affected-${rule.rule_id}`} tabIndex={0}>
-                <AffectedRows uploadId={upload.upload_id} rule={rule} />
+                <AffectedRows oedSetId={upload.oed_set_id} rule={rule} />
               </div>
             )}
           </li>

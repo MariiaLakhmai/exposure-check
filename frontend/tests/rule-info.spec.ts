@@ -22,20 +22,20 @@ test('hovering shows the description, and moving away hides it', async ({ page }
   await sf04(page).hover()
   await expect(page.getByRole('tooltip')).toContainText('the right kind')
   await expect(page.getByRole('tooltip')).toBeInViewport({ ratio: 1 })
-  await page.getByRole('heading', { name: 'Rule results' }).hover()
+  await page.getByRole('heading', { name: 'Check results' }).hover()
   await expect(page.getByRole('tooltip')).toHaveCount(0)
 })
 
 test('clicking keeps it open without opening the rows', async ({ page }) => {
   await sf04(page).click()
-  await page.getByRole('heading', { name: 'Rule results' }).hover()
+  await page.getByRole('heading', { name: 'Check results' }).hover()
   await expect(page.getByRole('tooltip')).toContainText('the right kind')
   await expect(page.getByTestId('affected-SF04')).toHaveCount(0)
 })
 
 for (const [how, close] of [
   ['clicking the icon again', (page: Page) => sf04(page).click()],
-  ['clicking elsewhere', (page: Page) => page.getByRole('heading', { name: 'Rule results' }).click()],
+  ['clicking elsewhere', (page: Page) => page.getByRole('heading', { name: 'Check results' }).click()],
   ['pressing Escape', (page: Page) => page.keyboard.press('Escape')],
 ] as const) {
   test(`${how} closes it`, async ({ page }) => {

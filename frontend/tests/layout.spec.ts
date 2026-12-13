@@ -6,7 +6,7 @@ async function boxes(page: Page) {
   const box = async (name: string) => (await page.getByRole('region', { name }).boundingBox())!
   return {
     picker: (await page.getByLabel('Sample file').boundingBox())!,
-    results: await box('Rule results'),
+    results: await box('Check results'),
     report: await box('AI report'),
     questions: await box('Questions'),
   }

@@ -1,4 +1,4 @@
-"""GET /uploads/{id}/results.csv"""
+"""GET /oed-sets/{oed_set_id}/check-results.csv"""
 
 import csv
 import io
@@ -13,7 +13,7 @@ COLUMNS = [
 
 
 def download(client, file_name):
-    return client.get(f"/uploads/{upload_sample(client, file_name)}/results.csv")
+    return client.get(f"/oed-sets/{upload_sample(client, file_name)}/check-results.csv")
 
 
 def as_text(value) -> str:
@@ -39,10 +39,10 @@ def test_download_is_the_whole_results_table(client, file_name):
 def test_downloads_as_a_file_that_excel_reads_correctly(client):
     response = download(client, "loc_row_errors.csv")
     assert response.headers["content-type"].startswith("text/csv")
-    assert response.headers["content-disposition"] == 'attachment; filename="results_1.csv"'
+    assert response.headers["content-disposition"] == 'attachment; filename="check_results_1.csv"'
     assert response.content.startswith(b"\xef\xbb\xbf")
     assert "£260000".encode() in response.content
 
 
 def test_unknown_upload_is_not_found(client):
-    assert client.get("/uploads/999/results.csv").status_code == 404
+    assert client.get("/oed-sets/999/check-results.csv").status_code == 404

@@ -17,7 +17,7 @@ test('the report appears without being asked for', async ({ page }) => {
 
 test('rule results show straight away, and the report when it is ready', async ({ page }) => {
   let ready = false
-  await page.route('**/api/uploads/*/report', (route) =>
+  await page.route('**/api/oed-sets/*/report', (route) =>
     route.fulfill({ json: ready ? READY : PENDING }),
   )
   await checkSample(page, 'loc_row_errors.csv')
@@ -29,7 +29,7 @@ test('rule results show straight away, and the report when it is ready', async (
 
 test('a failed report shows the reason, and Try again fetches a new one', async ({ page }) => {
   let retries = 0
-  await page.route('**/api/uploads/*/report', (route) => {
+  await page.route('**/api/oed-sets/*/report', (route) => {
     if (route.request().method() === 'POST') {
       retries += 1
       return route.fulfill({ json: READY })
@@ -48,7 +48,7 @@ test('a failed report shows the reason, and Try again fetches a new one', async 
 })
 
 test('if it fails again, the new reason is shown', async ({ page }) => {
-  await page.route('**/api/uploads/*/report', (route) =>
+  await page.route('**/api/oed-sets/*/report', (route) =>
     route.fulfill({
       json: route.request().method() === 'POST' ? { ...FAILED, reason: 'Still no.' } : FAILED,
     }),
@@ -61,7 +61,7 @@ test('if it fails again, the new reason is shown', async ({ page }) => {
 
 test('if the report cannot be fetched, Try again fetches it', async ({ page }) => {
   let broken = true
-  await page.route('**/api/uploads/*/report', (route) =>
+  await page.route('**/api/oed-sets/*/report', (route) =>
     broken ? route.abort() : route.continue(),
   )
   await checkSample(page, 'loc_row_errors.csv')

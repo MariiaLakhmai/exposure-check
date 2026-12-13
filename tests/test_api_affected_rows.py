@@ -1,4 +1,4 @@
-"""GET /uploads/{id}/results/{rule_id}"""
+"""GET /oed-sets/{oed_set_id}/check-results/{rule_id}"""
 
 import pytest
 from helpers import ALL_FILES, expected_by_file, upload_sample
@@ -8,9 +8,9 @@ from exposure_check.rules import RULES
 
 @pytest.mark.parametrize("file_name", ALL_FILES)
 def test_affected_rows_match_the_answer_key(client, file_name):
-    upload_id = upload_sample(client, file_name)
+    oed_set_id = upload_sample(client, file_name)
     for rule_id, expected in expected_by_file()[file_name].items():
-        response = client.get(f"/uploads/{upload_id}/results/{rule_id}")
+        response = client.get(f"/oed-sets/{oed_set_id}/check-results/{rule_id}")
         assert response.status_code == 200
         lines = response.json()
         failed = [line for line in lines if line["result"] == "Failed"]
@@ -33,8 +33,8 @@ def test_affected_rows_match_the_answer_key(client, file_name):
 
 
 def test_shows_row_field_value_and_message(client):
-    upload_id = upload_sample(client, "loc_row_errors.csv")
-    first = client.get(f"/uploads/{upload_id}/results/SF04").json()[0]
+    oed_set_id = upload_sample(client, "loc_row_errors.csv")
+    first = client.get(f"/oed-sets/{oed_set_id}/check-results/SF04").json()[0]
     assert first["row"] == 5
     assert first["field"] == "BuildingTIV"
     assert first["value"] == "£260000"
@@ -42,13 +42,13 @@ def test_shows_row_field_value_and_message(client):
     assert "'£260000'" in first["message"]
 
 
-@pytest.mark.parametrize("path", ["999/results/SF04", "1/results/XX99"])
+@pytest.mark.parametrize("path", ["999/check-results/SF04", "1/check-results/XX99"])
 def test_unknown_upload_or_rule_is_not_found(client, path):
     upload_sample(client, "loc_clean.csv")
-    assert client.get(f"/uploads/{path}").status_code == 404
+    assert client.get(f"/oed-sets/{path}").status_code == 404
 
 
 def test_rule_with_no_problems_has_no_affected_rows(client):
-    upload_id = upload_sample(client, "loc_clean.csv")
+    oed_set_id = upload_sample(client, "loc_clean.csv")
     for rule_id in RULES:
-        assert client.get(f"/uploads/{upload_id}/results/{rule_id}").json() == []
+        assert client.get(f"/oed-sets/{oed_set_id}/check-results/{rule_id}").json() == []

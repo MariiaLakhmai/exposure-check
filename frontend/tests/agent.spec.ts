@@ -20,12 +20,12 @@ test('no warning when every number comes from the check results', async ({ page 
 })
 
 test('warns about numbers that are not in the check results', async ({ page }) => {
-  await page.route('**/api/uploads/*/report', (route) =>
+  await page.route('**/api/oed-sets/*/report', (route) =>
     route.fulfill({
       json: { status: 'ready', report: '42 problems.', reason: '', unverified_numbers: ['42'] },
     }),
   )
-  await page.route('**/api/uploads/*/questions', (route) =>
+  await page.route('**/api/oed-sets/*/questions', (route) =>
     route.fulfill({ json: { answer: '7 or 9.', unverified_numbers: ['7', '9'] } }),
   )
   await checkSample(page, 'loc_row_errors.csv')
@@ -39,7 +39,7 @@ test('warns about numbers that are not in the check results', async ({ page }) =
 
 test('a question that could not be answered says why and stays in the box', async ({ page }) => {
   const reason = 'The question could not be answered. The usage limit is reached.'
-  await page.route('**/api/uploads/*/questions', (route) =>
+  await page.route('**/api/oed-sets/*/questions', (route) =>
     route.fulfill({ status: 503, json: { detail: reason } }),
   )
   await checkSample(page, 'loc_row_errors.csv')

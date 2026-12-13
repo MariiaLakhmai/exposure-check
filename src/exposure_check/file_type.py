@@ -1,4 +1,4 @@
-"""Which OED file this is, worked out from its column names alone (section 14)."""
+"""Which OED file this is, worked out from its column names alone (section 3)."""
 
 import os
 

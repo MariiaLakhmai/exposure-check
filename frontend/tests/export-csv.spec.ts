@@ -8,7 +8,7 @@ test('Export CSV downloads the results table', async ({ page }) => {
   const download = page.waitForEvent('download')
   await page.getByRole('link', { name: 'Export CSV' }).click()
   const file = await download
-  expect(file.suggestedFilename()).toMatch(/^results_\d+\.csv$/)
+  expect(file.suggestedFilename()).toMatch(/^check_results_\d+\.csv$/)
   const text = readFileSync(await file.path(), 'utf-8')
   expect(text).toContain('file,rule_id,rule_name,field,row,line,result,severity,blocked_by,value,message')
   expect(text).toContain('SF04,Wrong data type')

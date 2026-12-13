@@ -57,14 +57,14 @@ def get_session(request: Request) -> Iterator[Session]:
 Database = Annotated[Session, Depends(get_session)]
 
 
-def find_upload(upload_id: int, session: Database) -> OedSet:
-    upload = session.get(OedSet, upload_id)
-    if not upload:
-        raise HTTPException(404, f"There is no upload {upload_id}.")
-    return upload
+def find_oed_set(oed_set_id: int, session: Database) -> OedSet:
+    oed_set = session.get(OedSet, oed_set_id)
+    if not oed_set:
+        raise HTTPException(404, f"There is no OED set {oed_set_id}.")
+    return oed_set
 
 
-ExistingUpload = Annotated[OedSet, Depends(find_upload)]
+ExistingOedSet = Annotated[OedSet, Depends(find_oed_set)]
 
 
 def sample_names() -> list[str]:
@@ -77,20 +77,20 @@ def list_samples() -> list[str]:
     return sample_names()
 
 
-class UploadCreated(BaseModel):
-    upload_id: int
+class OedSetCreated(BaseModel):
+    oed_set_id: int
     file_name: str
     row_count: int | None
 
 
-@router.post("/uploads", status_code=201)
-def create_upload(
+@router.post("/oed-sets", status_code=201)
+def create_oed_set(
     request: Request,
     background: BackgroundTasks,
     session: Database,
     file: Annotated[UploadFile, File(description="An OED Location CSV")] = None,
     sample: Annotated[str | None, Form(description="Or the name of a sample file")] = None,
-) -> UploadCreated:
+) -> OedSetCreated:
     """Upload a file or choose a sample, and run the checks. The file itself is not stored.
 
     The report is then written automatically, after this has replied.
@@ -105,7 +105,7 @@ def create_upload(
         name, data = file.filename, file.file.read()
 
     table = read_csv(data)
-    upload = save_upload(
+    oed_set = save_upload(
         session,
         file_name=name,
         file_hash=hashlib.sha256(data).hexdigest(),
@@ -113,32 +113,32 @@ def create_upload(
         results=run_checks(name, data),
         file_type=file_type_of(table.header),
     )
-    background.add_task(write_report, request.app.state.engine, upload.oed_set_id)
-    return UploadCreated(
-        upload_id=upload.oed_set_id, file_name=name, row_count=upload.files[0].row_count
+    background.add_task(write_report, request.app.state.engine, oed_set.oed_set_id)
+    return OedSetCreated(
+        oed_set_id=oed_set.oed_set_id, file_name=name, row_count=oed_set.files[0].row_count
     )
 
 
-@router.get("/uploads/{upload_id}/results")
-def rule_results(upload: ExistingUpload, session: Database) -> list[RuleSummary]:
+@router.get("/oed-sets/{oed_set_id}/check-results")
+def rule_results(oed_set: ExistingOedSet, session: Database) -> list[RuleSummary]:
     """One line per rule: its result, severity, counts and messages."""
-    return summarise(load_results(session, upload.oed_set_id))
+    return summarise(load_results(session, oed_set.oed_set_id))
 
 
-@router.get("/uploads/{upload_id}/results/{rule_id}")
-def affected_rows(rule_id: str, upload: ExistingUpload, session: Database) -> list[Result]:
+@router.get("/oed-sets/{oed_set_id}/check-results/{rule_id}")
+def affected_rows(rule_id: str, oed_set: ExistingOedSet, session: Database) -> list[Result]:
     """The rows one rule Failed or could Not run on. Empty if it had no problems."""
     if rule_id not in RULES:
         raise HTTPException(404, f"There is no rule {rule_id}.")
     return [
         r
-        for r in load_results(session, upload.oed_set_id)
+        for r in load_results(session, oed_set.oed_set_id)
         if r.rule_id == rule_id and r.result in (FAILED, NOT_RUN)
     ]
 
 
-@router.get("/uploads/{upload_id}/results.csv", response_class=Response)
-def download_results(upload: ExistingUpload, session: Database) -> Response:
+@router.get("/oed-sets/{oed_set_id}/check-results.csv", response_class=Response)
+def download_results(oed_set: ExistingOedSet, session: Database) -> Response:
     """Download the results table: one line per rule, field and row, with the rule name."""
     columns = [f.name for f in fields(Result)]
     columns.insert(columns.index("rule_id") + 1, "rule_name")
@@ -147,13 +147,13 @@ def download_results(upload: ExistingUpload, session: Database) -> Response:
     writer.writeheader()
     writer.writerows(
         {**asdict(r), "rule_name": RULES[r.rule_id].defect}
-        for r in load_results(session, upload.oed_set_id)
+        for r in load_results(session, oed_set.oed_set_id)
     )
     return Response(
         # The byte order mark makes Excel read characters such as £ correctly.
         content=out.getvalue().encode("utf-8-sig"),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="results_{upload.oed_set_id}.csv"'},
+        headers={"Content-Disposition": f'attachment; filename="check_results_{oed_set.oed_set_id}.csv"'},
     )
 
 
@@ -168,10 +168,10 @@ class AgentRun:
     tool_calls: list[dict]
 
 
-def run_agent(engine: Engine, upload_id: int, question: str = "") -> AgentRun:
+def run_agent(engine: Engine, oed_set_id: int, question: str = "") -> AgentRun:
     """Get the report (no question) or an answer from the agent. Saves nothing."""
     kind = "question" if question else "report"
-    toolbox = agent.ToolBox(engine, upload_id)
+    toolbox = agent.ToolBox(engine, oed_set_id)
     model = None
     try:
         settings = agent.load_settings()
@@ -183,18 +183,18 @@ def run_agent(engine: Engine, upload_id: int, question: str = "") -> AgentRun:
     except agent.AgentError as error:
         worked, text = False, str(error)
     except Exception:
-        logger.exception("The %s for upload %s failed", kind, upload_id)
+        logger.exception("The %s for OED set %s failed", kind, oed_set_id)
         worked, text = False, UNEXPECTED
     return AgentRun(worked, text, model, toolbox.calls)
 
 
-def write_report(engine: Engine, upload_id: int) -> None:
+def write_report(engine: Engine, oed_set_id: int) -> None:
     """Write the report and save the attempt, with its tool calls. Questions are never saved."""
-    run = run_agent(engine, upload_id)
+    run = run_agent(engine, oed_set_id)
     with Session(engine) as session:
         session.add(
             AgentReport(
-                oed_set_id=upload_id,
+                oed_set_id=oed_set_id,
                 status="ready" if run.worked else "failed",
                 report=run.text if run.worked else "",
                 failure_reason="" if run.worked else run.text,
@@ -214,11 +214,11 @@ class Report(BaseModel):
     unverified_numbers: list[str] = []  # numbers in the report that no tool returned
 
 
-def latest_report(session: Session, upload_id: int) -> Report:
+def latest_report(session: Session, oed_set_id: int) -> Report:
     mode = agent.load_settings().mode
     entry = session.scalars(
         select(AgentReport)
-        .where(AgentReport.oed_set_id == upload_id)
+        .where(AgentReport.oed_set_id == oed_set_id)
         .order_by(AgentReport.agent_report_id.desc())
     ).first()
     if not entry:
@@ -234,19 +234,19 @@ def latest_report(session: Session, upload_id: int) -> Report:
     )
 
 
-@router.get("/uploads/{upload_id}/report")
-def get_report(upload: ExistingUpload, session: Database) -> Report:
+@router.get("/oed-sets/{oed_set_id}/report")
+def get_report(oed_set: ExistingOedSet, session: Database) -> Report:
     """The AI report: pending (not ready yet), ready, or failed with the reason."""
-    return latest_report(session, upload.oed_set_id)
+    return latest_report(session, oed_set.oed_set_id)
 
 
-@router.post("/uploads/{upload_id}/report")
-def retry_report(request: Request, upload: ExistingUpload, session: Database) -> Report:
+@router.post("/oed-sets/{oed_set_id}/report")
+def retry_report(request: Request, oed_set: ExistingOedSet, session: Database) -> Report:
     """Try again after the report failed. Replies when the new attempt has finished."""
-    if latest_report(session, upload.oed_set_id).status != "failed":
+    if latest_report(session, oed_set.oed_set_id).status != "failed":
         raise HTTPException(409, "The report has not failed, so there is nothing to try again.")
-    write_report(request.app.state.engine, upload.oed_set_id)
-    return latest_report(session, upload.oed_set_id)
+    write_report(request.app.state.engine, oed_set.oed_set_id)
+    return latest_report(session, oed_set.oed_set_id)
 
 
 class Question(BaseModel):
@@ -260,10 +260,10 @@ class Answer(BaseModel):
     unverified_numbers: list[str] = []  # numbers in the answer that no tool returned
 
 
-@router.post("/uploads/{upload_id}/questions")
-def ask_question(request: Request, body: Question, upload: ExistingUpload) -> Answer:
-    """Ask the agent a question about this upload's results. The question and answer are not stored."""
-    run = run_agent(request.app.state.engine, upload.oed_set_id, body.question)
+@router.post("/oed-sets/{oed_set_id}/questions")
+def ask_question(request: Request, body: Question, oed_set: ExistingOedSet) -> Answer:
+    """Ask the agent a question about this OED set's results. The question and answer are not stored."""
+    run = run_agent(request.app.state.engine, oed_set.oed_set_id, body.question)
     if not run.worked:
         raise HTTPException(503, f"The question could not be answered. {run.text}")
     # Nothing is saved: the number check uses this answer's own tool results, then they go.

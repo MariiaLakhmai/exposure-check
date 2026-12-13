@@ -7,7 +7,7 @@ const CHECK_AGAIN_AFTER_MS = 1000
 
 const failed = (reason: string): Report => ({ status: 'failed', report: '', reason })
 
-export function ReportPanel({ uploadId }: { uploadId: number }) {
+export function ReportPanel({ oedSetId }: { oedSetId: number }) {
   const [report, setReport] = useState<Report | null>(null) // null: not heard back yet
   const [retrying, setRetrying] = useState(false)
 
@@ -18,7 +18,7 @@ export function ReportPanel({ uploadId }: { uploadId: number }) {
     let stopped = false
     let timer: number
     async function ask() {
-      const answer = await getReport(uploadId).catch((e: Error) => failed(e.message))
+      const answer = await getReport(oedSetId).catch((e: Error) => failed(e.message))
       if (stopped) return
       setReport(answer)
       if (answer.status === 'pending') timer = window.setTimeout(ask, CHECK_AGAIN_AFTER_MS)
@@ -28,14 +28,14 @@ export function ReportPanel({ uploadId }: { uploadId: number }) {
       stopped = true
       window.clearTimeout(timer)
     }
-  }, [uploadId, waiting])
+  }, [oedSetId, waiting])
 
   async function tryAgain() {
     setRetrying(true)
     try {
       // The report may be fine and only fetching it went wrong, so look first.
-      const current = await getReport(uploadId)
-      setReport(current.status === 'failed' ? await retryReport(uploadId) : current)
+      const current = await getReport(oedSetId)
+      setReport(current.status === 'failed' ? await retryReport(oedSetId) : current)
     } catch (e) {
       setReport(failed((e as Error).message))
     } finally {

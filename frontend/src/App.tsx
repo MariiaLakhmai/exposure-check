@@ -22,7 +22,7 @@ export function App() {
     setChecked(null)
     try {
       const upload = await createUpload(source)
-      setChecked({ upload, rules: await getResults(upload.upload_id) })
+      setChecked({ upload, rules: await getResults(upload.oed_set_id) })
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -47,15 +47,15 @@ export function App() {
       )}
       {checked && (
         // The key starts everything below afresh for each new upload.
-        <div key={checked.upload.upload_id}>
+        <div key={checked.upload.oed_set_id}>
           <WarningBanner rules={checked.rules} />
           <div className="columns">
             <div>
               <RuleResults upload={checked.upload} rules={checked.rules} />
             </div>
             <div>
-              <ReportPanel uploadId={checked.upload.upload_id} />
-              <QuestionBox uploadId={checked.upload.upload_id} />
+              <ReportPanel oedSetId={checked.upload.oed_set_id} />
+              <QuestionBox oedSetId={checked.upload.oed_set_id} />
             </div>
           </div>
         </div>

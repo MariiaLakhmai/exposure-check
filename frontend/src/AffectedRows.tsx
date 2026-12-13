@@ -9,14 +9,14 @@ function Value({ line }: { line: AffectedRow }) {
   return <>—</>
 }
 
-export function AffectedRows({ uploadId, rule }: { uploadId: number; rule: RuleSummary }) {
+export function AffectedRows({ oedSetId, rule }: { oedSetId: number; rule: RuleSummary }) {
   const ruleId = rule.rule_id
   const [lines, setLines] = useState<AffectedRow[] | null>(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    getAffectedRows(uploadId, ruleId).then(setLines, (e: Error) => setError(e.message))
-  }, [uploadId, ruleId])
+    getAffectedRows(oedSetId, ruleId).then(setLines, (e: Error) => setError(e.message))
+  }, [oedSetId, ruleId])
 
   if (error) return <p className="error">{error}</p>
   if (!lines) return <p>Loading…</p>

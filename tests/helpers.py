@@ -25,8 +25,8 @@ def rule_names() -> dict[str, str]:
 
 
 def upload_sample(client, file_name: str) -> int:
-    """Choose a sample file through the API and return the upload ID."""
-    return client.post("/uploads", data={"sample": file_name}).json()["upload_id"]
+    """Choose a sample file through the API and return the oed_set_id."""
+    return client.post("/oed-sets", data={"sample": file_name}).json()["oed_set_id"]
 
 
 @dataclass
