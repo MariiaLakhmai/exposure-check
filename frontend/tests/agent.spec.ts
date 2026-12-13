@@ -60,7 +60,7 @@ test('the report has the three parts, and no format warning', async ({ page }) =
   for (const heading of ['Top issues', 'Patterns', 'Verdict', 'Possible root cause', 'AI insight (mock)']) {
     await expect(report(page)).toContainText(heading)
   }
-  await expect(report(page)).toContainText('Not yet.')
+  await expect(report(page)).toContainText('Not yet')
   await expect(report(page).getByRole('note')).toHaveCount(0)
 })
 

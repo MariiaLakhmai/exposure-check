@@ -3,6 +3,8 @@ import { getReport, retryReport, type Report } from './api'
 import { FormatWarning } from './FormatWarning'
 import { ModelName } from './ModelName'
 import { NumberWarning } from './NumberWarning'
+import { parseReport } from './parseReport'
+import { ReportView } from './ReportView'
 
 const CHECK_AGAIN_AFTER_MS = 1000
 
@@ -44,6 +46,12 @@ export function ReportPanel({ oedSetId }: { oedSetId: number }) {
     }
   }
 
+  // The laid-out view is used only for a report with no format problems that parses exactly.
+  const parsed =
+    report && report.status === 'ready' && !report.format_problems?.length
+      ? parseReport(report.report)
+      : null
+
   return (
     <section className="card" aria-label="AI report">
       <h2>AI report</h2>
@@ -63,7 +71,11 @@ export function ReportPanel({ oedSetId }: { oedSetId: number }) {
         <>
           <NumberWarning numbers={report.unverified_numbers} />
           <FormatWarning problems={report.format_problems} />
-          <p className="report-text">{report.report}</p>
+          {parsed ? (
+            <ReportView parsed={parsed} />
+          ) : (
+            <p className="report-text">{report.report}</p>
+          )}
           <ModelName model={report.model} />
         </>
       )}
