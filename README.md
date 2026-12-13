@@ -49,14 +49,14 @@ Six layers. Governance applies across all of them rather than sitting on top.
 
 | Layer | Purpose | Main components |
 |---|---|---|
-| **Data** | What the user uploads, and what is kept | File intake, file hash, SQLite database (results, agent log) |
+| **Data** | What the user uploads, and what is kept | File intake, file hash, SQLite database (submissions, files, results, agent reports) |
 | **Context** | What the system knows about the domain | Rule definitions, OED specification and code lists, report and answer formats |
 | **Execution** | Code that does the exact work | FastAPI backend, custom file reader, rules engine, tools the agent can call |
 | **Intelligence** | AI that investigates and explains | Agent that writes the report and answers questions |
 | **Interface** | How the user works with it | React frontend: upload, report, question box and export |
-| **Governance** (across all) | What is checked and logged | Output checks (every figure traced to a tool result), audit log of every agent step, no secrets in the code |
+| **Governance** (across all) | What is checked and kept | Output checks (every figure traced to a tool result), the tool calls behind each report are saved, questions and answers are not stored, no secrets in the code |
 
-**How a request flows:** a file arrives in the Data layer. The Execution layer reads it and runs the rules, using definitions from the Context layer. The Intelligence layer reads the rule results, investigates by calling Execution tools, and writes the report in a format set by the Context layer. Governance checks the output (every figure cited, format followed, refusals applied) before the Interface shows it. Every step is logged.
+**How a request flows:** a file arrives in the Data layer. The Execution layer reads it and runs the rules, using definitions from the Context layer. The Intelligence layer reads the rule results, investigates by calling Execution tools, and writes the report in a format set by the Context layer. Governance checks the output (every figure cited, format followed, refusals applied) before the Interface shows it. The tool calls behind each report are saved. Questions and answers are not stored.
 
 ```mermaid
 flowchart TB
@@ -78,7 +78,7 @@ flowchart TB
 
 - **10 file and field checks** on an OED Location file, for example: the file cannot be read, a required column or value is missing, a value has the wrong data type or is out of range, a code is not in the OED list, a date is invalid.
 - **A web app** running locally, pick a sample file or upload one, see the rule results, click a rule to see the rows, read the AI report and ask questions.
-- **A React frontend, a FastAPI backend and a SQLite database** that stores results and the agent's log. The uploaded file itself is not stored.
+- **A React frontend, a FastAPI backend and a SQLite database** that stores submissions, files, results and the AI reports. The uploaded file itself is not stored, and neither are the questions you ask or the answers.
 - **An AI agent** that writes the report and answers questions using only figures from the checks.
 
 Full details: [docs/requirements/F3-slice1.md](docs/requirements/F3-slice1.md).
@@ -101,20 +101,64 @@ The app stores four tables. The uploaded file itself is not stored.
 |---|---|
 | `oed_set` | One submission: its ID and upload time |
 | `oed_file` | One file in a submission: its type, name, hash and row count |
-| `report_results` | The rule results for one file |
-| `agent_log` | The agent's reports and answers for one submission, with each tool call |
+| `check_results` | The rule results for one file |
+| `agent_report` | Each attempt at the AI report for one submission: ready or failed, the report or the reason it failed, the tool calls behind it, and the model |
 
 A submission can hold up to four OED files (Location, Account, ReinsInfo and ReinsScope). Slice 1 accepts the Location file only, so each submission holds one file, always typed Location. The file type rule, which reads the column names, is built and tested but switched off (`FILE_TYPE_DETECTION` in `.env`). There are no tables for location or account records.
 
-> **Note:** ERD to be added.
+Questions and answers are not stored anywhere in the database. They are shown on screen and are gone when the page is reloaded or another file is chosen. The same goes for the tool calls behind an answer: they are used to check its numbers and then dropped.
+
+```mermaid
+erDiagram
+    oed_set ||--|{ oed_file : "holds up to 4"
+    oed_file ||--o{ check_results : has
+    oed_set ||--o{ agent_report : has
+
+    oed_set {
+        int oed_set_id PK
+        text uploaded_at
+    }
+    oed_file {
+        int oed_file_id PK
+        int oed_set_id FK
+        text file_type
+        text file_name
+        text file_hash
+        int row_count
+    }
+    check_results {
+        int check_result_id PK
+        int oed_file_id FK
+        text file
+        text rule_id
+        text field
+        int row
+        int line
+        text result
+        text severity
+        text blocked_by
+        text value
+        text message
+    }
+    agent_report {
+        int agent_report_id PK
+        int oed_set_id FK
+        text status
+        text report
+        text failure_reason
+        json tool_calls
+        text model
+        text created_at
+    }
+```
 
 ## Error handling
 
 | What goes wrong | What the user sees | What the system does |
 |---|---|---|
 | The file cannot be read | A warning banner with rule FL01 | Stops checking the file and marks later checks as Not run |
-| The AI report fails | "The report could not be generated", the reason and a "Try again" button | Keeps the rule results and logs the failure |
-| A question cannot be answered because the agent fails | The reason, with the question kept | Logs the failure |
+| The AI report fails | "The report could not be generated", the reason and a "Try again" button | Keeps the rule results and saves the failure as a failed report |
+| A question cannot be answered because the agent fails | The reason, with the question kept in the box | Stores nothing |
 | The results cannot answer a question | "This cannot be determined from the check results." | The agent is instructed to use this fixed wording |
 | The AI writes a number that no tool returned | A warning naming the number | Code checks every number written in digits |
 
