@@ -1,10 +1,12 @@
 # Exposure Check
 
-A data-quality checker for insurance exposure files in the Open Exposure Data (OED) format, with an AI agent that writes the report and answers questions about the results in plain English.
+A data-quality checker for insurance exposure files in the Open Exposure Data (OED) format, with an AI agent that writes the report and answers questions about the results.
 
 A personal project, built on my own time with synthetic data, to show how I design and build AI agents that work alongside rule-based code.
 
-**Status:** in progress. Requirements written; checks being built.
+**Status:** in progress. The checks, backend, AI agent and web app are built. Demo video and screenshots to come.
+
+<!-- Add the demo video and screenshots here -->
 
 ## The problem
 
@@ -26,6 +28,23 @@ Before a catastrophe model is run, someone has to trust the exposure file: the l
 
 ## Architecture
 
+```mermaid
+flowchart TB
+    UI["Front end (React)"]
+    subgraph BE["Backend (Python, FastAPI)"]
+        RULES["Rules: find errors"]
+        AGENT["AI agent: explains errors"]
+    end
+    DB[("SQLite")]
+    SDK["Claude Agent SDK (default)"]
+    API["Anthropic API (optional)"]
+    UI <--> BE
+    RULES --> DB
+    DB --> AGENT
+    AGENT <--> SDK
+    AGENT <-.-> API
+```
+
 Six layers. Governance applies across all of them rather than sitting on top.
 
 | Layer | Purpose | Main components |
@@ -39,6 +58,22 @@ Six layers. Governance applies across all of them rather than sitting on top.
 
 **How a request flows:** a file arrives in the Data layer. The Execution layer reads it and runs the rules, using definitions from the Context layer. The Intelligence layer reads the rule results, investigates by calling Execution tools, and writes the report in a format set by the Context layer. Governance checks the output (every figure cited, format followed, refusals applied) before the Interface shows it. Every step is logged.
 
+```mermaid
+flowchart TB
+    D["1. Data: file arrives"]
+    E["2. Execution: reads file, runs rules"]
+    I["3. Intelligence: investigates, writes report"]
+    G["4. Governance: checks output"]
+    UI["5. Interface: shows report"]
+    C["Context: rules and formats"]
+    D --> E
+    E <--> I
+    I --> G
+    G --> UI
+    C -.-> E
+    C -.-> I
+```
+
 ## In this version
 
 - **10 file and field checks** on an OED Location file, for example: the file cannot be read, a required column or value is missing, a value has the wrong data type or is out of range, a code is not in the OED list, a date is invalid.
@@ -47,6 +82,59 @@ Six layers. Governance applies across all of them rather than sitting on top.
 - **An AI agent** that writes the report and answers questions using only figures from the checks.
 
 Full details: [docs/requirements/F3-slice1.md](docs/requirements/F3-slice1.md).
+
+## AI modes
+
+One setting, `AI_MODE` in `.env`, decides how the agent works.
+
+| Mode | What it does | Cost |
+|---|---|---|
+| `mock` | Pre-written answers filled in from the check results. No AI is called | None |
+| `pro` (default) | Claude through the Claude Agent SDK, using a Claude plan signed in through Claude Code | Uses the plan's limit |
+| `api` | Claude through the Anthropic Messages API, with an API key. Built, but tested with fake responses only | Pay per use |
+
+## Data model
+
+The app stores upload details, rule results and the agent's log. The uploaded file itself is not stored.
+
+The model can be extended to cover up to four OED files (Location, Account, ReinsInfo and ReinsScope) in one submission. Slice 1 handles the Location file only.
+
+> **Note:** ERD to be added.
+
+## Error handling
+
+| What goes wrong | What the user sees | What the system does |
+|---|---|---|
+| The file cannot be read | A warning banner with rule FL01 | Stops checking the file and marks later checks as Not run |
+| The AI report fails | "The report could not be generated", the reason and a "Try again" button | Keeps the rule results and logs the failure |
+| A question cannot be answered because the agent fails | The reason, with the question kept | Logs the failure |
+| The results cannot answer a question | "This cannot be determined from the check results." | The agent is instructed to use this fixed wording |
+| The AI writes a number that no tool returned | A warning naming the number | Code checks every number written in digits |
+
+## Testing
+
+- **Checks:** tested against synthetic files with planted errors.
+- **Backend and database:** automated API and database tests.
+- **Agent:** tools and output checks are tested, and a fixed set of questions runs in `mock` mode. `api` mode uses fake responses. These tests do not measure the quality of real Claude answers.
+- **Web app:** browser tests, including accessibility, run in `mock` mode.
+
+```
+uv run pytest
+cd frontend && npx playwright install && npm test
+```
+
+## Out of scope
+
+Not in slice 1:
+
+- Account, ReinsInfo and ReinsScope files. These will be added in later releases.
+- Publishing online, user accounts and logins. The app runs locally.
+
+## Limitations
+
+- Invalid codes are checked for CountryCode, OccupancyCode and ConstructionCode only.
+- No synonym list yet for columns that are not OED fields.
+- The number check covers numbers written in digits, not numbers written as words.
 
 ## Built with
 
