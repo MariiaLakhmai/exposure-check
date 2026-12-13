@@ -89,11 +89,14 @@ One file, no setup. Accessed through SQLAlchemy, so it can be switched to Postgr
 
 | Table | Holds |
 |---|---|
-| uploads | upload ID, file name, file hash, upload time, row count |
-| results | the results table (section 5), with the upload ID |
-| agent_log | upload ID, question or report request, each tool call with inputs and outputs, answer, model, time |
+| oed_set | oed_set_id, upload time. One submission, which can later hold up to four OED files |
+| oed_file | oed_file_id, oed_set_id, file type, file name, file hash, row count. One file in a submission |
+| report_results | report_result_id, oed_file_id, and the results table (section 5) |
+| agent_log | agent_log_id, oed_set_id, question or report request, each tool call with inputs and outputs, answer, model, time |
 
-The uploaded file itself is not stored.
+In this slice each submission holds one file, and its file type is always Location. The row count is empty when the file could not be read. There are no tables for location or account records. The uploaded file itself is not stored.
+
+The ID in the API addresses (section 7) is the oed_set_id.
 
 ## 9. Frontend (React)
 - **Look:** calm, clean and editorial. Warm off-white background, Source Serif 4 for headings and Inter for text (free Google Fonts, bundled with the app), one muted earthy accent colour for buttons and links, generous white space, rounded cards with thin borders and no heavy shadows. It does not copy Anthropic's or Claude's logo, brand fonts or design.
@@ -152,7 +155,8 @@ The uploaded file itself is not stored.
 
 ## 12. Out of scope
 Not in this version:
-- Other OED files: Account, ReinsInfo and ReinsScope. Only the Location file is checked.
+- Other OED files: Account, ReinsInfo and ReinsScope. Only the Location file is checked. There are no checks for the other file types and no checks across files.
+- Using the file type rule (section 14). It is built and tested but switched off.
 - Publishing online, user accounts and logins.
 
 ## 13. Build order and done when
@@ -184,3 +188,14 @@ All tests pass at every step.
 - The results table gives results per rule, field and row.
 - The Not run message is 'Not run on {n} values in {fields}: blocked by {rule} ({reason})', where {reason} is the blocking rule's defect name and fields are listed alphabetically. For example: 'Not run on 4 values in BuildingTIV, ContentsTIV, OtherTIV, YearBuilt: blocked by SF04 (Wrong data type)'. When the whole file is stopped (FL01, FL02, FL04) there are no values to count, so it is 'Not run: blocked by {rule} ({reason})'.
 - The rule results on screen give one result per rule: Failed if any field failed, otherwise Not run if any was skipped, otherwise Passed.
+
+### File type
+- The file type is worked out from the column names alone, never from the file name or the values. Capitals and surrounding spaces in column names are ignored, as in the checks. The first match in this order wins:
+  1. ReinsType is present: ReinsInfo
+  2. ReinsNumber is present without ReinsType: ReinsScope
+  3. PolNumber is present: Account
+  4. LocNumber is present: Location
+  5. None of these: unknown
+- A file that cannot be read has no column names, so its type is unknown.
+- The setting FILE_TYPE_DETECTION (in .env) switches the rule on. It is off by default. While it is off, every file is stored as Location. While it is on, the stored type is whatever the rule returns, including unknown, and no file is rejected because of it.
+- Checked against the OED 5.0.0 specification in ods-tools: ReinsType is only in ReinsInfo, and ReinsNumber is required in both ReinsInfo and ReinsScope. PolNumber and LocNumber are also (conditionally required) columns of ReinsScope. The order above handles any ReinsScope file that has its required ReinsNumber column. One that lacks it would be read as Account or Location. The rule is kept as specified.
