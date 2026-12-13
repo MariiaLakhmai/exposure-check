@@ -89,6 +89,10 @@ The backend runs the checks, stores check results, calls the agent and serves th
 
 The AI report is generated automatically after the checks finish, without the user asking. POST /oed-sets returns without waiting for the report.
 
+**CSV and Excel.** Excel reads a cell that starts with =, +, -, @, a tab or a carriage return as a formula, so the CSV guards against that. It changes the CSV only, never the stored data or the screen:
+- In the report lines, a leading "- " bullet is written as "• ". Any other line that starts with one of those characters gets a ' in front.
+- In the check results, any text cell that starts with one of those characters gets a ' in front. This covers every text that comes from the uploaded file: the file name, the field (a column name from the file), the value and the message (which can quote the file's values). Plain numbers such as -5 or +7 are left as they are.
+
 If the report cannot be generated (for example, the usage limit is reached), the API returns a "failed" status with the reason. The check results are not affected.
 
 ## 8. Database (SQLite)
@@ -109,7 +113,7 @@ One file, no setup. Accessed through SQLAlchemy, so it can be switched to Postgr
 - **Affected rows:** click a rule to see its rule ID and name, row, field, value and message.
 - **AI report:** written by the agent from the check results (section 10), automatically after the checks finish. If it fails, the screen shows "The report could not be generated", the reason and a "Try again" button.
 - **Question box:** the user asks about the results and the agent answers. Questions and answers are shown on screen only and are gone when the page is reloaded or another file is chosen.
-- **CSV export:** a secondary button downloads one file, check_results_{oed_set_id}.csv. It starts with the AI report, one row per paragraph or bullet, each with a label in the first column: the status (ready, pending or failed), the model that wrote it, the report lines, and any warning about numbers that no tool returned. A pending report says it is not ready yet, and a failed one gives its reason. Then comes a blank row, then the check results, one line per rule, field and row, with the columns in section 5 and rule_name after rule_id. A report line that starts with =, +, - or @ gets a ' in front, so Excel shows it as text and never reads it as a formula.
+- **CSV export:** a secondary button downloads one file, check_results_{oed_set_id}.csv. It starts with the AI report, one row per paragraph or bullet, each with a label in the first column: the status (ready, pending or failed), the model that wrote it, the report lines, and any warning about numbers that no tool returned. A pending report says it is not ready yet, and a failed one gives its reason. Then comes a blank row, then the check results, one line per rule, field and row, with the columns in section 5 and rule_name after rule_id. The CSV is made safe for Excel (section 7): bullets are written as "•" and text that Excel could read as a formula gets a ' in front.
 - **Accessibility:** status colours always come with the text label (Failed, Warning, Not run, Passed), and text meets WCAG AA contrast.
 
 ## 10. AI agent
