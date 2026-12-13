@@ -70,6 +70,21 @@ export interface Report {
   format_problems?: string[] // what is wrong with the report's format
 }
 
+export interface HistoryFile {
+  oed_file_id: number
+  file_type: string
+  file_name: string
+  row_count: number | null // null when the file could not be read
+}
+
+export interface HistorySet {
+  oed_set_id: number
+  uploaded_at: string // UTC
+  files: HistoryFile[]
+}
+
+export const getHistory = () => request<HistorySet[]>('/oed-sets')
+
 export const getReport = (id: number) => request<Report>(`/oed-sets/${id}/report`)
 
 export const retryReport = (id: number) =>
