@@ -76,6 +76,9 @@ def test_claude_gets_only_our_tools(toolbox, monkeypatch):
         "mcp__checks__get_summary",
         "mcp__checks__get_failures_by_field",
         "mcp__checks__get_failed_rows",
+        "mcp__checks__get_top_issues",
+        "mcp__checks__get_patterns",
+        "mcp__checks__get_verdict",
         "mcp__checks__get_rule_definition",
     ]
     assert options.system_prompt == SYSTEM

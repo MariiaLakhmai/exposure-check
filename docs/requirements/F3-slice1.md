@@ -174,7 +174,7 @@ Decided by code, never by the AI:
 3. **Yes** otherwise: nothing failed, or only the Warning rule (FL05) did. The biggest blocker is "None". This means the file passed the checks. It does not mean the data is correct.
 
 ### Fixed wording per rule
-Added by code under Possible root cause, Possible impact and Next. It contains no digits and no values.
+Added by code under Possible root cause, Possible impact and Next. It contains no values from the uploaded file. The only digit in it is the 8 in "UTF-8", which reaches the report through the top issues tool, so the number check accepts it.
 
 | Rule | Possible root cause | Possible impact | Next |
 |---|---|---|---|
