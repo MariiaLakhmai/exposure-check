@@ -3,21 +3,21 @@ import {
   createUpload,
   getResults,
   type RuleSummary,
-  type SavedFile,
-  type SavedSet,
+  type HistoryFile,
+  type HistorySet,
   type Upload,
 } from './api'
 import { FilePicker } from './FilePicker'
 import { QuestionBox } from './QuestionBox'
 import { ReportPanel } from './ReportPanel'
-import { formatUploadTime, SavedChecks } from './SavedChecks'
+import { ChecksHistory, formatUploadTime } from './ChecksHistory'
 import { RuleResults } from './RuleResults'
 import { WarningBanner } from './WarningBanner'
 
 interface Checked {
   upload: Upload
   rules: RuleSummary[]
-  savedAt: string | null // set when this is a saved check being shown again, not a new upload
+  historyAt: string | null // set when an entry from the history is shown again, not a new upload
 }
 
 export function App() {
@@ -32,9 +32,9 @@ export function App() {
     menuButton.current?.focus()
   }, [])
 
-  // Show a saved check. The results and report are read as they were saved:
+  // Show an entry from the history. The results and report are read as they were saved:
   // nothing is run again and the agent is not called.
-  async function showSaved(set: SavedSet, file: SavedFile) {
+  async function showFromHistory(set: HistorySet, file: HistoryFile) {
     closeMenu()
     if (checked?.upload.oed_set_id === set.oed_set_id) return // already on screen
     setError('')
@@ -43,7 +43,7 @@ export function App() {
       setChecked({
         upload: { oed_set_id: set.oed_set_id, file_name: file.file_name, row_count: file.row_count },
         rules,
-        savedAt: set.uploaded_at,
+        historyAt: set.uploaded_at,
       })
     } catch (e) {
       setError((e as Error).message)
@@ -56,7 +56,7 @@ export function App() {
     setChecked(null)
     try {
       const upload = await createUpload(source)
-      setChecked({ upload, rules: await getResults(upload.oed_set_id), savedAt: null })
+      setChecked({ upload, rules: await getResults(upload.oed_set_id), historyAt: null })
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -71,9 +71,9 @@ export function App() {
           type="button"
           className="menu-button"
           ref={menuButton}
-          aria-label="Open saved checks"
+          aria-label="Open Checks &amp; Reports History"
           aria-expanded={menuOpen}
-          aria-controls="saved-checks"
+          aria-controls="checks-history"
           onClick={() => setMenuOpen(true)}
         >
           <span aria-hidden="true">☰</span>
@@ -87,9 +87,9 @@ export function App() {
         onFile={(file) => check({ file })}
       />
       {menuOpen && (
-        <SavedChecks
+        <ChecksHistory
           currentOedSetId={checked?.upload.oed_set_id ?? null}
-          onChoose={showSaved}
+          onChoose={showFromHistory}
           onClose={closeMenu}
         />
       )}
@@ -102,10 +102,10 @@ export function App() {
       {checked && (
         // The key starts everything below afresh for each new upload.
         <div key={checked.upload.oed_set_id}>
-          {checked.savedAt && (
+          {checked.historyAt && (
             <p className="viewing" role="note">
-              Showing the saved check from <strong>{formatUploadTime(checked.savedAt)}</strong>. It
-              was not run again.
+              Showing the history entry from{' '}
+              <strong>{formatUploadTime(checked.historyAt)}</strong>. It was not run again.
             </p>
           )}
           <WarningBanner rules={checked.rules} />
@@ -115,7 +115,7 @@ export function App() {
             </div>
             <div>
               <ReportPanel oedSetId={checked.upload.oed_set_id} />
-              {!checked.savedAt && <QuestionBox oedSetId={checked.upload.oed_set_id} />}
+              {!checked.historyAt && <QuestionBox oedSetId={checked.upload.oed_set_id} />}
             </div>
           </div>
         </div>

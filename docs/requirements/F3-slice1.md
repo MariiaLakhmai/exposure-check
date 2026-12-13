@@ -80,7 +80,7 @@ The backend runs the checks, stores check results, calls the agent and serves th
 |---|---|
 | GET /samples | List the synthetic sample files |
 | POST /oed-sets | Upload a file or choose a sample; run the checks; return the oed_set_id |
-| GET /oed-sets | List the saved checks for the sidebar, newest first: each OED set with its upload time (UTC) and its files (file type, name, row count). Only sets whose latest report attempt is ready and with saved check results for at least one file are listed, and only those files. It reads what is saved: it runs no checks and does not call the agent |
+| GET /oed-sets | List the Checks & Reports History for the sidebar, newest first: each OED set with its upload time (UTC) and its files (file type, name, row count). Only sets whose latest report attempt is ready and with saved check results for at least one file are listed, and only those files. It reads what is saved: it runs no checks and does not call the agent |
 | GET /oed-sets/{oed_set_id}/check-results | Check results by rule: one line per rule with result, severity, counts and message |
 | GET /oed-sets/{oed_set_id}/check-results/{rule_id} | Affected rows for one rule |
 | GET /oed-sets/{oed_set_id}/check-results.csv | Download one CSV file: the AI report first, then a blank row, then the check results (section 5) |
@@ -122,11 +122,11 @@ One file, no setup. Accessed through SQLAlchemy, so it can be switched to Postgr
   - Field names, row numbers and example values in the lines written by code are lightly highlighted. The AI's insight text is not highlighted.
   - Everything is drawn as plain text. Text from the AI or from the file is never rendered as HTML.
   - If the report has format problems, or its text does not match the format exactly, the screen shows it as plain text with the warning.
-- **Saved checks sidebar:** closed by default. A ☰ button next to the title opens it. The button has the accessible label "Open saved checks", says whether the panel is open, and works with Tab, Enter and Space. The panel slides over the page with a dimmed backdrop and has the heading "Saved checks". It closes with its Close button, with the Esc key or by clicking the backdrop. While it is open, focus stays inside it, and when it closes, focus goes back to the ☰ button.
+- **Checks & Reports History sidebar:** closed by default. A ☰ button next to the title opens it. The button has the accessible label "Open Checks & Reports History", says whether the panel is open, and works with Tab, Enter and Space. The panel slides over the page with a dimmed backdrop and has the heading "Checks & Reports History". It closes with its Close button, with the Esc key or by clicking the backdrop. While it is open, focus stays inside it, and when it closes, focus goes back to the ☰ button.
   - It lists the OED sets from GET /oed-sets (section 7), newest first, fetched each time it opens. Each shows the upload date and time as saved, in UTC (for example "13 Dec 2026, 22:36 UTC"), and a button for each of its files with the file type, the file name and the row count ("row count unknown: the file could not be read" if it is empty). Today a set has one file. The list is built so that a set can hold more files later. The set now on screen is marked.
   - A set is listed only when its report is ready and it has saved check results. A set whose report is pending or failed is not listed, but the current upload still shows its status and "Try again" on the main screen (see AI report).
-  - Choosing a file closes the panel and shows that set's saved check results and its report in the usual places, with the line "Showing the saved check from <date and time>. It was not run again." Nothing is run again, no upload is made and the agent is not called. The Export CSV button stays, because it only reads saved data. The question box is not shown for a saved check, and past questions and answers are not shown (they are not stored). Uploading a new file replaces what is shown.
-  - If there are no saved checks, the panel says "No saved checks yet." There is no delete and no search.
+  - Choosing a file closes the panel and shows that set's saved check results and its report in the usual places, with the line "Showing the history entry from <date and time>. It was not run again." Nothing is run again, no upload is made and the agent is not called. The Export CSV button stays, because it only reads saved data. The question box is not shown for a saved check, and past questions and answers are not shown (they are not stored). Uploading a new file replaces what is shown.
+  - If the history is empty, the panel says "Nothing in the history yet." There is no delete and no search.
 - **Question box:** the user asks about the results and the agent answers. Questions and answers are shown on screen only and are gone when the page is reloaded or another file is chosen.
 - **CSV export:** a secondary button downloads one file, check_results_{oed_set_id}.csv. It starts with the AI report, one row per paragraph or bullet, each with a label in the first column: the status (ready, pending or failed), the model that wrote it, the report lines, and any warnings (numbers that no tool returned, format problems). A pending report says it is not ready yet, and a failed one gives its reason. Then comes a blank row, then the check results, one line per rule, field and row, with the columns in section 5 and rule_name after rule_id. The CSV is made safe for Excel (section 7): bullets are written as "•" and text that Excel could read as a formula gets a ' in front.
 - **Accessibility:** status colours always come with the text label (Failed, Warning, Not run, Passed), and text meets WCAG AA contrast.
@@ -222,7 +222,7 @@ Code cannot check that an AI insight avoids suggesting a replacement value in wo
 ## 12. Out of scope
 Not in this version:
 - Other OED files: Account, ReinsInfo and ReinsScope. Only the Location file is checked. There are no checks for the other file types and no checks across files.
-- Deleting or searching the saved checks, and showing past questions and answers (they are not stored).
+- Deleting or searching the Checks & Reports History, and showing past questions and answers (they are not stored).
 - Using the file type rule (section 3). It is built and tested but switched off.
 - Publishing online, user accounts and logins.
 

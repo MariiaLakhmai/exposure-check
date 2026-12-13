@@ -70,20 +70,20 @@ export interface Report {
   format_problems?: string[] // what is wrong with the report's format
 }
 
-export interface SavedFile {
+export interface HistoryFile {
   oed_file_id: number
   file_type: string
   file_name: string
   row_count: number | null // null when the file could not be read
 }
 
-export interface SavedSet {
+export interface HistorySet {
   oed_set_id: number
   uploaded_at: string // UTC
-  files: SavedFile[]
+  files: HistoryFile[]
 }
 
-export const getSavedSets = () => request<SavedSet[]>('/oed-sets')
+export const getHistory = () => request<HistorySet[]>('/oed-sets')
 
 export const getReport = (id: number) => request<Report>(`/oed-sets/${id}/report`)
 

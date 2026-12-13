@@ -1,4 +1,4 @@
-"""GET /oed-sets lists the saved checks for the sidebar (sections 7 and 9)."""
+"""GET /oed-sets lists the Checks & Reports History sidebar (sections 7 and 9)."""
 
 from helpers import run_file, upload_sample
 from sqlalchemy import select
@@ -113,7 +113,7 @@ def test_listing_runs_no_checks_calls_no_agent_and_changes_nothing(app, client, 
     upload_sample(client, "loc_row_errors.csv")
 
     def not_allowed(*_, **__):
-        raise AssertionError("Listing the saved checks must not run checks or the agent.")
+        raise AssertionError("Listing the history must not run checks or the agent.")
 
     monkeypatch.setattr(api, "run_checks", not_allowed)
     monkeypatch.setattr(agent, "write_report", not_allowed)

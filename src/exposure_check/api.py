@@ -120,22 +120,22 @@ def create_oed_set(
     )
 
 
-class SavedFile(BaseModel):
+class HistoryFile(BaseModel):
     oed_file_id: int
     file_type: str
     file_name: str
     row_count: int | None  # empty when the file could not be read
 
 
-class SavedSet(BaseModel):
+class HistorySet(BaseModel):
     oed_set_id: int
     uploaded_at: str  # UTC, e.g. 2026-01-31T09:30:00+00:00
-    files: list[SavedFile]
+    files: list[HistoryFile]
 
 
 @router.get("/oed-sets")
-def list_oed_sets(session: Database) -> list[SavedSet]:
-    """The OED sets for the saved checks list, newest first. It only reads what is saved.
+def list_oed_sets(session: Database) -> list[HistorySet]:
+    """The OED sets for the Checks & Reports History sidebar, newest first. It only reads what is saved.
 
     A set is listed when its latest report attempt is ready and at least one of its files has
     saved check results. Only those files are listed. Nothing is run and the agent is not called.
@@ -151,7 +151,7 @@ def list_oed_sets(session: Database) -> list[SavedSet]:
     saved = []
     for oed_set in ready_sets:
         files = [
-            SavedFile(
+            HistoryFile(
                 oed_file_id=f.oed_file_id,
                 file_type=f.file_type,
                 file_name=f.file_name,
@@ -161,7 +161,7 @@ def list_oed_sets(session: Database) -> list[SavedSet]:
             if f.oed_file_id in with_results
         ]
         if files:
-            saved.append(SavedSet(oed_set_id=oed_set.oed_set_id, uploaded_at=oed_set.uploaded_at, files=files))
+            saved.append(HistorySet(oed_set_id=oed_set.oed_set_id, uploaded_at=oed_set.uploaded_at, files=files))
     return saved
 
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { getSavedSets, type SavedFile, type SavedSet } from './api'
+import { getHistory, type HistoryFile, type HistorySet } from './api'
 
 const DATE = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC',
@@ -21,20 +21,20 @@ export const rowsText = (rowCount: number | null) =>
 
 interface Props {
   currentOedSetId: number | null // the set now on screen, marked in the list
-  onChoose: (set: SavedSet, file: SavedFile) => void
+  onChoose: (set: HistorySet, file: HistoryFile) => void
   onClose: () => void
 }
 
-/** The panel of saved checks. It is only on the page while it is open. */
-export function SavedChecks({ currentOedSetId, onChoose, onClose }: Props) {
-  const [sets, setSets] = useState<SavedSet[] | null>(null) // null: not heard back yet
+/** The Checks & Reports History panel. It is only on the page while it is open. */
+export function ChecksHistory({ currentOedSetId, onChoose, onClose }: Props) {
+  const [sets, setSets] = useState<HistorySet[] | null>(null) // null: not heard back yet
   const [error, setError] = useState('')
   const panel = useRef<HTMLDivElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
 
   // Fetched each time the panel opens, so a report that has just become ready is included.
   useEffect(() => {
-    getSavedSets().then(setSets, (e: Error) => setError(e.message))
+    getHistory().then(setSets, (e: Error) => setError(e.message))
   }, [])
 
   useEffect(() => {
@@ -70,14 +70,14 @@ export function SavedChecks({ currentOedSetId, onChoose, onClose }: Props) {
       <div className="scrim" onClick={onClose} aria-hidden="true" />
       <div
         className="sidebar"
-        id="saved-checks"
+        id="checks-history"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="saved-checks-title"
+        aria-labelledby="checks-history-title"
         ref={panel}
       >
         <div className="sidebar-head">
-          <h2 id="saved-checks-title">Saved checks</h2>
+          <h2 id="checks-history-title">Checks &amp; Reports History</h2>
           <button type="button" className="close-button" ref={closeButton} onClick={onClose}>
             Close
           </button>
@@ -87,9 +87,9 @@ export function SavedChecks({ currentOedSetId, onChoose, onClose }: Props) {
             {error}
           </p>
         ) : sets === null ? (
-          <p role="status">Loading saved checks…</p>
+          <p role="status">Loading the history…</p>
         ) : sets.length === 0 ? (
-          <p className="intro">No saved checks yet.</p>
+          <p className="intro">Nothing in the history yet.</p>
         ) : (
           <ul className="saved">
             {sets.map((set) => (

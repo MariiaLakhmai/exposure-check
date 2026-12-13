@@ -238,7 +238,7 @@ th { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
 
 .model-name, .answers .model-name { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.8rem; }
 
-/* The saved checks panel (section 9). It slides over the page; it is only there while open. */
+/* The Checks & Reports History panel (section 9). It slides over the page; it is only there while open. */
 .menu-button { background: transparent; color: var(--accent); border: 1px solid var(--accent); border-radius: 8px; width: 2.6rem; height: 2.6rem; padding: 0; font-size: 1.4rem; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
 .menu-button:hover:enabled { background: var(--sunken); color: var(--accent-strong); border-color: var(--accent-strong); }
 .scrim { position: fixed; inset: 0; background: rgba(44, 40, 35, 0.45); z-index: 10; }

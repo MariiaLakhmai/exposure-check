@@ -1,12 +1,12 @@
-// Section 9: the saved checks sidebar. It is closed by default, opens from the ☰ button,
-// lists OED sets with a ready report newest first, and shows a saved check without
+// Section 9: the Checks & Reports History sidebar. It is closed by default, opens from the ☰ button,
+// lists OED sets with a ready report newest first, and shows a history entry without
 // running anything again. Ordering and filtering of the list are tested with pytest.
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { checkSample } from './helpers'
 
-const menuButton = (page: Page) => page.getByRole('button', { name: 'Open saved checks' })
-const dialog = (page: Page) => page.getByRole('dialog', { name: 'Saved checks' })
+const menuButton = (page: Page) => page.getByRole('button', { name: 'Open Checks & Reports History' })
+const dialog = (page: Page) => page.getByRole('dialog', { name: 'Checks & Reports History' })
 
 const LIST = [
   {
@@ -91,7 +91,7 @@ test('with nothing saved it says so', async ({ page }) => {
   await withList(page, [])
   await page.goto('/')
   await menuButton(page).click()
-  await expect(dialog(page)).toContainText('No saved checks yet.')
+  await expect(dialog(page)).toContainText('Nothing in the history yet.')
 })
 
 test('a failure to load the list is shown', async ({ page }) => {
@@ -125,7 +125,7 @@ test('choosing a file shows its saved results and report, and runs nothing again
   await expect(page.getByTestId('rule-SF04')).toBeVisible()
   await expect(page.getByRole('region', { name: 'AI report' })).toContainText('Top issues')
   await expect(page.getByRole('note').filter({ hasText: 'was not run again' })).toContainText('UTC')
-  await expect(page.getByLabel('Your question')).toHaveCount(0) // no questions on a saved check
+  await expect(page.getByLabel('Your question')).toHaveCount(0) // no questions on a history entry
   await expect(page.getByRole('link', { name: 'Export CSV' })).toBeVisible()
   expect(sent).toEqual([]) // no upload, no new report, no question
 })
@@ -147,7 +147,7 @@ test('a new upload shows its own status and Try again on the main screen', async
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
 })
 
-test('the open panel and a shown saved check have no accessibility problems', async ({ page }) => {
+test('the open panel and a shown history entry have no accessibility problems', async ({ page }) => {
   await checkSample(page, 'loc_row_errors.csv')
   await menuButton(page).click()
   await expect(dialog(page)).toBeVisible()
