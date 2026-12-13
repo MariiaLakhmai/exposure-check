@@ -11,11 +11,9 @@ from sqlalchemy import (
     ForeignKey,
     Text,
     create_engine,
-    inspect,
     select,
-    text,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship
 
 from .results import Result
 
@@ -31,23 +29,38 @@ class Base(DeclarativeBase):
     pass
 
 
-class Upload(Base):
-    __tablename__ = "uploads"
+class OedSet(Base):
+    """One submission. It can later hold up to four OED files; slice 1 saves one."""
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    __tablename__ = "oed_set"
+
+    oed_set_id: Mapped[int] = mapped_column(primary_key=True)
+    uploaded_at: Mapped[str] = mapped_column(Text, default=utc_now)
+
+    files: Mapped[list["OedFile"]] = relationship(order_by="OedFile.oed_file_id")
+
+
+class OedFile(Base):
+    """One file in a submission."""
+
+    __tablename__ = "oed_file"
+
+    oed_file_id: Mapped[int] = mapped_column(primary_key=True)
+    oed_set_id: Mapped[int] = mapped_column(ForeignKey("oed_set.oed_set_id"), index=True)
+    # Location, Account, ReinsInfo, ReinsScope or unknown (section 14)
+    file_type: Mapped[str] = mapped_column(Text)
     file_name: Mapped[str] = mapped_column(Text)
     file_hash: Mapped[str] = mapped_column(Text)  # SHA-256 of the file's bytes
-    uploaded_at: Mapped[str] = mapped_column(Text, default=utc_now)
     row_count: Mapped[int | None]  # empty when the file could not be read
 
 
 class ResultLine(Base):
     """One line of the results table (section 5)."""
 
-    __tablename__ = "results"
+    __tablename__ = "report_results"
 
-    id: Mapped[int] = mapped_column(primary_key=True)  # keeps the lines in order
-    upload_id: Mapped[int] = mapped_column(ForeignKey("uploads.id"), index=True)
+    report_result_id: Mapped[int] = mapped_column(primary_key=True)  # keeps the lines in order
+    oed_file_id: Mapped[int] = mapped_column(ForeignKey("oed_file.oed_file_id"), index=True)
     file: Mapped[str] = mapped_column(Text)
     rule_id: Mapped[str] = mapped_column(Text)
     field: Mapped[str] = mapped_column(Text)
@@ -63,14 +76,14 @@ class ResultLine(Base):
 class AgentLog(Base):
     __tablename__ = "agent_log"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
-    upload_id: Mapped[int] = mapped_column(ForeignKey("uploads.id"), index=True)
+    agent_log_id: Mapped[int] = mapped_column(primary_key=True)
+    oed_set_id: Mapped[int] = mapped_column(ForeignKey("oed_set.oed_set_id"), index=True)
     # "report" or "question"; "report_failed" or "question_failed" if the agent failed
     kind: Mapped[str] = mapped_column(Text)
     question: Mapped[str] = mapped_column(Text)  # empty for a report
     tool_calls: Mapped[list] = mapped_column(JSON)  # each with its inputs and outputs
     answer: Mapped[str] = mapped_column(Text)
-    # The model named in the response. Empty if the agent failed, and in older entries.
+    # The model named in the response. Empty if the agent failed.
     model: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[str] = mapped_column(Text, default=utc_now)
 
@@ -82,15 +95,7 @@ def open_database(url: str | None = None) -> Engine:
     """
     engine = create_engine(url or os.environ.get("DATABASE_URL") or DEFAULT_URL)
     Base.metadata.create_all(engine)
-    _add_model_column(engine)
     return engine
-
-
-def _add_model_column(engine: Engine) -> None:
-    """Add agent_log.model to a database made before it existed. Nothing else changes."""
-    if "model" not in {c["name"] for c in inspect(engine).get_columns("agent_log")}:
-        with engine.begin() as connection:
-            connection.execute(text("ALTER TABLE agent_log ADD COLUMN model TEXT"))
 
 
 def save_upload(
@@ -99,18 +104,29 @@ def save_upload(
     file_hash: str,
     row_count: int | None,
     results: list[Result],
-) -> Upload:
-    upload = Upload(file_name=file_name, file_hash=file_hash, row_count=row_count)
-    session.add(upload)
-    session.flush()  # gives the upload its ID
-    session.add_all(ResultLine(upload_id=upload.id, **asdict(r)) for r in results)
+    file_type: str = "Location",
+) -> OedSet:
+    """Save one submission holding one file, and the results of the checks on it."""
+    oed_file = OedFile(
+        file_type=file_type,
+        file_name=file_name,
+        file_hash=file_hash,
+        row_count=row_count,
+    )
+    oed_set = OedSet(files=[oed_file])
+    session.add(oed_set)
+    session.flush()  # gives the set and the file their IDs
+    session.add_all(ResultLine(oed_file_id=oed_file.oed_file_id, **asdict(r)) for r in results)
     session.commit()
-    return upload
+    return oed_set
 
 
-def load_results(session: Session, upload_id: int) -> list[Result]:
-    """The saved results table for one upload, in the order the checks produced it."""
+def load_results(session: Session, oed_set_id: int) -> list[Result]:
+    """The saved results table for one submission, in the order the checks produced it."""
     lines = session.scalars(
-        select(ResultLine).where(ResultLine.upload_id == upload_id).order_by(ResultLine.id)
+        select(ResultLine)
+        .join(OedFile)
+        .where(OedFile.oed_set_id == oed_set_id)
+        .order_by(OedFile.oed_file_id, ResultLine.report_result_id)
     )
     return [Result(**{f.name: getattr(line, f.name) for f in fields(Result)}) for line in lines]

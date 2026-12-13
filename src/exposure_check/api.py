@@ -29,7 +29,8 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from . import agent
-from .db import AgentLog, Upload, load_results, open_database, save_upload
+from .db import AgentLog, OedSet, load_results, open_database, save_upload
+from .file_type import file_type_of
 from .engine import run_checks
 from .reader import read_csv
 from .results import FAILED, NOT_RUN, Result, RuleSummary, summarise
@@ -56,14 +57,14 @@ def get_session(request: Request) -> Iterator[Session]:
 Database = Annotated[Session, Depends(get_session)]
 
 
-def find_upload(upload_id: int, session: Database) -> Upload:
-    upload = session.get(Upload, upload_id)
+def find_upload(upload_id: int, session: Database) -> OedSet:
+    upload = session.get(OedSet, upload_id)
     if not upload:
         raise HTTPException(404, f"There is no upload {upload_id}.")
     return upload
 
 
-ExistingUpload = Annotated[Upload, Depends(find_upload)]
+ExistingUpload = Annotated[OedSet, Depends(find_upload)]
 
 
 def sample_names() -> list[str]:
@@ -110,15 +111,18 @@ def create_upload(
         file_hash=hashlib.sha256(data).hexdigest(),
         row_count=None if table.bad_lines else len(table.rows),
         results=run_checks(name, data),
+        file_type=file_type_of(table.header),
     )
-    background.add_task(write_report, request.app.state.engine, upload.id)
-    return UploadCreated(upload_id=upload.id, file_name=name, row_count=upload.row_count)
+    background.add_task(write_report, request.app.state.engine, upload.oed_set_id)
+    return UploadCreated(
+        upload_id=upload.oed_set_id, file_name=name, row_count=upload.files[0].row_count
+    )
 
 
 @router.get("/uploads/{upload_id}/results")
 def rule_results(upload: ExistingUpload, session: Database) -> list[RuleSummary]:
     """One line per rule: its result, severity, counts and messages."""
-    return summarise(load_results(session, upload.id))
+    return summarise(load_results(session, upload.oed_set_id))
 
 
 @router.get("/uploads/{upload_id}/results/{rule_id}")
@@ -128,7 +132,7 @@ def affected_rows(rule_id: str, upload: ExistingUpload, session: Database) -> li
         raise HTTPException(404, f"There is no rule {rule_id}.")
     return [
         r
-        for r in load_results(session, upload.id)
+        for r in load_results(session, upload.oed_set_id)
         if r.rule_id == rule_id and r.result in (FAILED, NOT_RUN)
     ]
 
@@ -143,13 +147,13 @@ def download_results(upload: ExistingUpload, session: Database) -> Response:
     writer.writeheader()
     writer.writerows(
         {**asdict(r), "rule_name": RULES[r.rule_id].defect}
-        for r in load_results(session, upload.id)
+        for r in load_results(session, upload.oed_set_id)
     )
     return Response(
         # The byte order mark makes Excel read characters such as £ correctly.
         content=out.getvalue().encode("utf-8-sig"),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="results_{upload.id}.csv"'},
+        headers={"Content-Disposition": f'attachment; filename="results_{upload.oed_set_id}.csv"'},
     )
 
 
@@ -179,7 +183,7 @@ def run_agent(engine: Engine, upload_id: int, question: str = "") -> tuple[bool,
     with Session(engine) as session:
         session.add(
             AgentLog(
-                upload_id=upload_id,
+                oed_set_id=upload_id,
                 kind=kind if worked else f"{kind}_failed",
                 question=question,
                 tool_calls=toolbox.calls,
@@ -208,8 +212,11 @@ def latest_report(session: Session, upload_id: int) -> Report:
     mode = agent.load_settings().mode
     entry = session.scalars(
         select(AgentLog)
-        .where(AgentLog.upload_id == upload_id, AgentLog.kind.in_(["report", "report_failed"]))
-        .order_by(AgentLog.id.desc())
+        .where(
+            AgentLog.oed_set_id == upload_id,
+            AgentLog.kind.in_(["report", "report_failed"]),
+        )
+        .order_by(AgentLog.agent_log_id.desc())
     ).first()
     if not entry:
         return Report(status="pending", mode=mode)
@@ -227,16 +234,16 @@ def latest_report(session: Session, upload_id: int) -> Report:
 @router.get("/uploads/{upload_id}/report")
 def get_report(upload: ExistingUpload, session: Database) -> Report:
     """The AI report: pending (not ready yet), ready, or failed with the reason."""
-    return latest_report(session, upload.id)
+    return latest_report(session, upload.oed_set_id)
 
 
 @router.post("/uploads/{upload_id}/report")
 def retry_report(request: Request, upload: ExistingUpload, session: Database) -> Report:
     """Try again after the report failed. Replies when the new attempt has finished."""
-    if latest_report(session, upload.id).status != "failed":
+    if latest_report(session, upload.oed_set_id).status != "failed":
         raise HTTPException(409, "The report has not failed, so there is nothing to try again.")
-    write_report(request.app.state.engine, upload.id)
-    return latest_report(session, upload.id)
+    write_report(request.app.state.engine, upload.oed_set_id)
+    return latest_report(session, upload.oed_set_id)
 
 
 class Question(BaseModel):
@@ -255,13 +262,13 @@ def ask_question(
     request: Request, body: Question, upload: ExistingUpload, session: Database
 ) -> Answer:
     """Ask the agent a question about this upload's results."""
-    worked, text = run_agent(request.app.state.engine, upload.id, body.question)
+    worked, text = run_agent(request.app.state.engine, upload.oed_set_id, body.question)
     if not worked:
         raise HTTPException(503, f"The question could not be answered. {text}")
     entry = session.scalars(
         select(AgentLog)
-        .where(AgentLog.upload_id == upload.id, AgentLog.kind == "question")
-        .order_by(AgentLog.id.desc())
+        .where(AgentLog.oed_set_id == upload.oed_set_id, AgentLog.kind == "question")
+        .order_by(AgentLog.agent_log_id.desc())
     ).first()
     return Answer(
         mode=agent.load_settings().mode,

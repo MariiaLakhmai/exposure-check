@@ -18,7 +18,7 @@ def log(app):
 def test_report_is_written_without_being_asked_for(app, client, file_name):
     upload_id = upload_sample(client, file_name)
     [entry] = log(app)
-    assert (entry.upload_id, entry.kind, entry.question) == (upload_id, "report", "")
+    assert (entry.oed_set_id, entry.kind, entry.question) == (upload_id, "report", "")
     assert [c["tool"] for c in entry.tool_calls] == ["get_summary", "get_failures_by_field"]
     assert all(c["output"] for c in entry.tool_calls)
     assert entry.created_at
@@ -43,7 +43,7 @@ def test_reading_the_report_does_not_write_another(app, client):
 
 def test_says_when_the_report_is_not_ready_yet(app, client):
     with Session(app.state.engine) as session:
-        upload_id = save_upload(session, "a.csv", "hash", 0, []).id
+        upload_id = save_upload(session, "a.csv", "hash", 0, []).oed_set_id
     response = client.get(f"/uploads/{upload_id}/report")
     assert response.json() == {
         "status": "pending",
