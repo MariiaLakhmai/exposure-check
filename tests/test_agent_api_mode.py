@@ -95,6 +95,19 @@ def test_runs_the_tools_claude_asks_for_and_returns_its_reply(toolbox, monkeypat
     assert json.loads(results["content"][1]["content"])["failed_count"] == 4
 
 
+def test_the_report_is_built_by_code_with_the_insights_claude_wrote(toolbox, monkeypatch):
+    fake_api(
+        monkeypatch,
+        tool_use(("get_top_issues", {})),
+        text("Issue 1\nPossible root cause: A faked insight.\nNext: None"),
+    )
+    report = write_report(toolbox, load_settings()).text
+    assert "AI insight: A faked insight." in report
+    assert "AI insight: None." in report
+    assert report.startswith("Top issues\n1. SF04 Wrong data type (Error)")
+    assert report.endswith("(blocked by SF04 Wrong data type).")
+
+
 def test_sends_the_same_tools_and_instructions_as_pro_mode(toolbox, monkeypatch):
     sent = fake_api(monkeypatch, text("Fine."))
     write_report(toolbox, load_settings())

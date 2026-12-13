@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getReport, retryReport, type Report } from './api'
+import { FormatWarning } from './FormatWarning'
 import { ModelName } from './ModelName'
 import { NumberWarning } from './NumberWarning'
 
@@ -61,6 +62,7 @@ export function ReportPanel({ oedSetId }: { oedSetId: number }) {
       ) : (
         <>
           <NumberWarning numbers={report.unverified_numbers} />
+          <FormatWarning problems={report.format_problems} />
           <p className="report-text">{report.report}</p>
           <ModelName model={report.model} />
         </>

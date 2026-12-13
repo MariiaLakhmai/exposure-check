@@ -19,7 +19,11 @@ def test_report_is_written_without_being_asked_for(app, client, file_name):
     oed_set_id = upload_sample(client, file_name)
     [entry] = saved_reports(app)
     assert (entry.oed_set_id, entry.status, entry.failure_reason) == (oed_set_id, "ready", "")
-    assert [c["tool"] for c in entry.tool_calls] == ["get_summary", "get_failures_by_field"]
+    assert [c["tool"] for c in entry.tool_calls] == [
+        "get_top_issues",
+        "get_patterns",
+        "get_verdict",
+    ]
     assert all(c["output"] for c in entry.tool_calls)
     assert entry.created_at
 
@@ -52,6 +56,7 @@ def test_says_when_the_report_is_not_ready_yet(app, client):
         "reason": "",
         "model": "",
         "unverified_numbers": [],
+        "format_problems": [],
     }
 
 
@@ -60,6 +65,19 @@ def failing_with(error):
         raise error
 
     return write_report
+
+
+def test_a_report_that_breaks_the_format_is_shown_with_the_problems(client, monkeypatch):
+    monkeypatch.setattr(agent, "write_report", lambda *_: agent.Reply("Just some text.", "mock"))
+    upload_id = upload_sample(client, "loc_row_errors.csv")
+    report = client.get(f"/oed-sets/{upload_id}/report").json()
+    assert (report["status"], report["report"]) == ("ready", "Just some text.")
+    assert "The heading 'Top issues' is missing." in report["format_problems"]
+
+
+def test_a_report_that_follows_the_format_has_no_problems(client):
+    upload_id = upload_sample(client, "loc_row_errors.csv")
+    assert client.get(f"/oed-sets/{upload_id}/report").json()["format_problems"] == []
 
 
 def test_failed_report_gives_the_reason(app, client, monkeypatch):
@@ -74,6 +92,7 @@ def test_failed_report_gives_the_reason(app, client, monkeypatch):
         "reason": "The usage limit is reached.",
         "model": "",
         "unverified_numbers": [],
+        "format_problems": [],
     }
     [entry] = saved_reports(app)
     assert (entry.status, entry.report, entry.failure_reason) == (

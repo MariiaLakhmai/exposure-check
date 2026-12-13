@@ -110,8 +110,20 @@ def test_the_warning_about_unverified_numbers_is_included(client, monkeypatch):
         agent, "write_report", lambda *_: agent.Reply("There are 4321987 problems.", "mock")
     )
     report, _ = split(download(client, "loc_row_errors.csv"))
-    assert report[-1][0] == "Warning"
-    assert "4321987" in report[-1][1]
+    warnings = [row[1] for row in report if row[0] == "Warning"]
+    assert "4321987" in warnings[0]
+
+
+def test_format_problems_are_included_as_warnings(client, monkeypatch):
+    monkeypatch.setattr(agent, "write_report", lambda *_: agent.Reply("Just some text.", "mock"))
+    report, _ = split(download(client, "loc_row_errors.csv"))
+    warnings = [row[1] for row in report if row[0] == "Warning"]
+    assert "This report does not follow the required format: The heading 'Patterns' is missing." in warnings
+
+
+def test_a_report_that_follows_the_format_has_no_warning_row(client):
+    report, _ = split(download(client, "loc_row_errors.csv"))
+    assert not [row for row in report if row[0] == "Warning"]
 
 
 @pytest.mark.parametrize("start", ["=", "+", "-", "@"])

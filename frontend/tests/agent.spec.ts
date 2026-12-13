@@ -37,6 +37,33 @@ test('warns about numbers that are not in the check results', async ({ page }) =
   expect(violations).toEqual([])
 })
 
+test('warns when the report does not follow the required format', async ({ page }) => {
+  await page.route('**/api/oed-sets/*/report', (route) =>
+    route.fulfill({
+      json: {
+        status: 'ready',
+        report: 'Just some text.',
+        reason: '',
+        format_problems: ["The heading 'Patterns' is missing."],
+      },
+    }),
+  )
+  await checkSample(page, 'loc_row_errors.csv')
+  await expect(report(page).getByRole('note')).toContainText('does not follow the required format')
+  await expect(report(page).getByRole('note')).toContainText("The heading 'Patterns' is missing.")
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
+  expect(violations).toEqual([])
+})
+
+test('the report has the three parts, and no format warning', async ({ page }) => {
+  await checkSample(page, 'loc_row_errors.csv')
+  for (const heading of ['Top issues', 'Patterns', 'Verdict', 'Possible root cause', 'AI insight (mock)']) {
+    await expect(report(page)).toContainText(heading)
+  }
+  await expect(report(page)).toContainText('Not yet.')
+  await expect(report(page).getByRole('note')).toHaveCount(0)
+})
+
 test('a question that could not be answered says why and stays in the box', async ({ page }) => {
   const reason = 'The question could not be answered. The usage limit is reached.'
   await page.route('**/api/oed-sets/*/questions', (route) =>

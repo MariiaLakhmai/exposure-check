@@ -8,13 +8,11 @@ from .reply import Reply
 from .tools import ToolBox, with_name
 
 MODEL = "mock"  # the name a mock reply gives as its model
-SEVERITY_ORDER = ("Blocking", "Error", "Warning")
 
 
 def reply(toolbox: ToolBox, question: str) -> Reply:
-    """The report if there is no question, otherwise an answer to it."""
-    text = answer(toolbox, question) if question else report(toolbox)
-    return Reply(text, MODEL)
+    """A mock answer to a question. The mock report is built in report.py."""
+    return Reply(answer(toolbox, question), MODEL)
 
 
 def call(toolbox: ToolBox, name: str, **arguments) -> dict:
@@ -23,43 +21,6 @@ def call(toolbox: ToolBox, name: str, **arguments) -> dict:
 
 def listed(values) -> str:
     return ", ".join(str(v) for v in values)
-
-
-def report(toolbox: ToolBox) -> str:
-    summary = call(toolbox, "get_summary")
-    clusters = call(toolbox, "get_failures_by_field")
-    totals = summary["totals"]
-    failed = sorted(
-        (r for r in summary["rules"] if r["result"] == "Failed"),
-        key=lambda r: SEVERITY_ORDER.index(r["severity"]),
-    )
-    lines = [
-        "MOCK REPORT. Pre-written text filled in from the check results; no AI was used.",
-        "",
-        "What is wrong overall",
-        f"Rules failed: {totals['rules_failed']} of {totals['rules']}.",
-        "",
-        "Main issues, most serious first",
-        *[
-            f"- {r['rule_id']} {r['rule_name']} ({r['severity']}): failed "
-            f"{r['counts']['Failed']}."
-            for r in failed
-        ],
-        *([] if failed else ["No rule failed."]),
-        "",
-        "Where they cluster",
-        *[f"- {f['field']}: {f['failures']}" for f in clusters["fields"][:3]],
-        *([] if clusters["fields"] else ["No field has failures."]),
-        "",
-        "What could not be checked",
-    ]
-    skipped = [r for r in summary["rules"] if r["counts"]["Not run"]]
-    lines += [
-        f"- {r['rule_id']} {r['rule_name']}: "
-        + " ".join(m for m in r["messages"] if m.startswith("Not run"))
-        for r in skipped
-    ] or ["Nothing was skipped."]
-    return "\n".join(lines)
 
 
 def answer(toolbox: ToolBox, question: str) -> str:

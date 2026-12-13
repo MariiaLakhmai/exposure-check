@@ -32,13 +32,22 @@ Answers to questions
 Give the rule ID and name, the rule's output (what is wrong, in which rows, how many) \
 and why, based on the rule's definition. Be brief."""
 
-REPORT_REQUEST = """Write the report on this file, in four short parts, each starting with \
-its title on its own line:
+REPORT_REQUEST = """You are adding short insights to a data quality report on this file. \
+Code writes the rest of the report: the facts, the fixed wording and the verdict.
 
-What is wrong overall
-Main issues, most serious first (severity Blocking, then Error, then Warning)
-Where they cluster (fields and rows)
-What could not be checked
+First call get_top_issues, and use get_failed_rows or get_patterns if you need more. Then, \
+for each issue that get_top_issues returns, in the same order, write one short insight \
+(one or two sentences) for each of three parts, using exactly this layout:
 
-If nothing failed, or nothing was skipped, say so in that part. Keep the whole report \
-under 300 words."""
+Issue 1
+Possible root cause: <your insight for this case>
+Possible impact: <your insight for this case>
+Next: <your insight for this case>
+Issue 2
+...
+
+Each insight is added after fixed wording for the rule, so do not repeat that wording. \
+Say something specific to this case, using the fields, rows, counts and example values the \
+tools gave you, and what the rule means. If you have nothing to add, write None. Never \
+suggest a replacement value. Write numbers only as the tools gave them. Reply with the \
+layout above and nothing else."""

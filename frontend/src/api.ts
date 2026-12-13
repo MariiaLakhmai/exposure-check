@@ -67,6 +67,7 @@ export interface Report {
   reason: string // only when failed
   model?: string // the model that wrote the report
   unverified_numbers?: string[] // numbers in the report that are not in the check results
+  format_problems?: string[] // what is wrong with the report's format
 }
 
 export const getReport = (id: number) => request<Report>(`/oed-sets/${id}/report`)

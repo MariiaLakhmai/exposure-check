@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from ..db import OedFile, OedSet, load_results
 from ..results import FAILED, NOT_RUN, Result, summarise
 from ..rules import DESCRIPTIONS, RULES
+from .report_facts import patterns, top_issues, verdict
 
 MAX_LINES = 100  # most lines one tool call lists; the counts always cover all of them
 
@@ -44,6 +45,25 @@ DEFINITIONS = [
         "description": "The rows one rule failed, with field, value and message, and the "
         "rows it could not run on, with the rule that blocked it.",
         "input_schema": RULE_INPUT,
+    },
+    {
+        "name": "get_top_issues",
+        "description": "The failed rules, most serious first, up to 5. For each: what failed "
+        "(fields, rows, an example), up to 3 example values, and the fixed wording for its "
+        "possible root cause, possible impact and next step. Start here for a report.",
+        "input_schema": NO_INPUT,
+    },
+    {
+        "name": "get_patterns",
+        "description": "Facts that may share a cause: rows that fail more than one rule, "
+        "fields that fail more than one rule, and rules that fail in many different fields.",
+        "input_schema": NO_INPUT,
+    },
+    {
+        "name": "get_verdict",
+        "description": "Whether the file can be used for modelling yet (yes, not yet or no), "
+        "its biggest blocker, and the checks that were not run. Decided by code.",
+        "input_schema": NO_INPUT,
     },
     {
         "name": "get_rule_definition",
@@ -89,6 +109,12 @@ class ToolBox:
             results = load_results(session, self.oed_set_id)
             if name == "get_summary":
                 return summary(oed_set.files[0], results)  # slice 1: one file
+        if name == "get_top_issues":
+            return top_issues(results)
+        if name == "get_patterns":
+            return patterns(results)
+        if name == "get_verdict":
+            return verdict(results)
         if name == "get_failures_by_field":
             return failures_by_field(results)
         return failed_rows(rule_id, results)

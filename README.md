@@ -15,7 +15,7 @@ Before a catastrophe model is run, someone has to trust the exposure file: the l
 ## What it does
 
 1. **Code checks the file.** Every check gives a result for every row: Passed, Failed, Not run (with the reason) or Not applicable. Nothing is hidden, and nothing is filled in or guessed.
-2. **An AI agent writes the report.** It reads the results, calls code tools to find where problems cluster, groups related findings and explains them in plain English. Every number in the report comes from the code, not from the AI.
+2. **The report has three parts: top issues, patterns and a verdict.** Code picks the top issues, finds the patterns and decides the verdict, using fixed wording for each rule. The AI agent adds a short, labelled "AI insight" to each issue, by calling the same code tools. Every number in the report comes from the code, not from the AI.
 3. **The user asks questions** about the results, for example "Which fields have the most errors?" or "Why wasn't the range check run on these rows?". The agent answers by calling the same code tools. Every answer gives the rule ID, the rule's output (what is wrong, in which rows, how many) and why, based on the rule's definition. If the results can't answer a question, it says so.
 
 ## Design principles
@@ -54,7 +54,7 @@ Six layers. Governance applies across all of them rather than sitting on top.
 | **Execution** | Code that does the exact work | FastAPI backend, custom file reader, rules engine, tools the agent can call |
 | **Intelligence** | AI that investigates and explains | Agent that writes the report and answers questions |
 | **Interface** | How the user works with it | React frontend: upload, report, question box and export |
-| **Governance** (across all) | What is checked and kept | Output checks (every figure traced to a tool result), the tool calls behind each report are saved, questions and answers are not stored, no secrets in the code |
+| **Governance** (across all) | What is checked and kept | Output checks (every figure traced to a tool result, report format checked), the tool calls behind each report are saved, questions and answers are not stored, no secrets in the code |
 
 **How a request flows:** a file arrives in the Data layer. The Execution layer reads it and runs the rules, using definitions from the Context layer. The Intelligence layer reads the check results, investigates by calling Execution tools, and writes the report in a format set by the Context layer. Governance checks the output (every figure cited, format followed, refusals applied) before the Interface shows it. The tool calls behind each report are saved. Questions and answers are not stored.
 
@@ -79,7 +79,7 @@ flowchart TB
 - **10 file and field checks** on an OED Location file, for example: the file cannot be read, a required column or value is missing, a value has the wrong data type or is out of range, a code is not in the OED list, a date is invalid.
 - **A web app** running locally, pick a sample file or upload one, see the check results, click a rule to see the rows, read the AI report and ask questions.
 - **A React frontend, a FastAPI backend and a SQLite database** that stores submissions, files, results and the AI reports. The uploaded file itself is not stored, and neither are the questions you ask or the answers.
-- **An AI agent** that writes the report and answers questions using only figures from the checks.
+- **An AI agent** that adds insights to the report and answers questions using only figures from the checks.
 
 Full details: [docs/requirements/F3-slice1.md](docs/requirements/F3-slice1.md).
 
