@@ -150,6 +150,36 @@ th { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
 
 .report-text { white-space: pre-wrap; margin: 0; }
 
+/* The report laid out for scanning (section 9) */
+.report-view h3 { font-family: var(--serif); font-weight: 600; font-size: 1.15rem; margin: 1.75rem 0 0.75rem; }
+.report-view h3:first-child { margin-top: 0; }
+.report-view p { margin: 0.5rem 0 0; }
+.mock-banner { color: var(--muted); font-size: 0.9rem; margin: 0 0 1.25rem; }
+.issue { border: 1px solid var(--border); border-radius: 12px; padding: 1.1rem 1.25rem 1.25rem; margin-top: 0.9rem; background: var(--card); }
+.issue-head { display: flex; justify-content: space-between; align-items: start; gap: 1rem; }
+.issue h4 { margin: 0; font-family: var(--serif); font-weight: 600; font-size: 1.05rem; line-height: 1.4; }
+.badge { display: inline-block; white-space: nowrap; border-radius: 999px; padding: 0.05rem 0.65rem; font-weight: 600; font-size: 0.8rem; border: 1px solid transparent; }
+.badge.blocking { background: var(--failed-bg); color: var(--failed-text); }
+.badge.error { background: transparent; color: var(--failed-text); border-color: var(--failed-text); }
+.badge.warning { background: var(--warning-bg); color: var(--warning-text); }
+.issue dl { margin: 0; }
+.part { margin: 0.9rem 0 0; }
+.part dt { font-weight: 700; font-size: 0.85rem; }
+.part dd { margin: 0.15rem 0 0; overflow-wrap: anywhere; }
+.insight { margin-top: 0.45rem; background: var(--sunken); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: 0.4rem 0.75rem 0.5rem; font-size: 0.95rem; }
+.insight-label { display: block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent-strong); }
+.hl-field { font-weight: 600; }
+.hl-rows { background: var(--neutral-bg); border-radius: 4px; padding: 0 0.3rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hl-value { white-space: pre-wrap; background: var(--neutral-bg); border-radius: 4px; padding: 0.05rem 0.3rem; }
+.patterns { margin: 0; padding-left: 1.2rem; }
+.patterns li + li { margin-top: 0.4rem; }
+.verdict { border: 1px solid var(--border); border-radius: 12px; padding: 1.1rem 1.25rem; background: var(--sunken); }
+.report-view .verdict-question { margin: 0; color: var(--muted); }
+.verdict-answer { display: inline-block; margin: 0.35rem 0 0.25rem; border-radius: 999px; padding: 0.1rem 1rem; font-weight: 700; font-size: 1.3rem; }
+.verdict-answer.yes { background: var(--passed-bg); color: var(--passed-text); }
+.verdict-answer.not-yet { background: var(--warning-bg); color: var(--warning-text); }
+.verdict-answer.no { background: var(--failed-bg); color: var(--failed-text); }
+
 .ask { display: flex; gap: 0.75rem; }
 .ask input { flex: 1; min-width: 0; }
 .answers { list-style: none; padding: 0; margin: 1.25rem 0 0; }
