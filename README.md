@@ -77,7 +77,7 @@ flowchart TB
 ## In this version
 
 - **10 file and field checks** on an OED Location file, for example: the file cannot be read, a required column or value is missing, a value has the wrong data type or is out of range, a code is not in the OED list, a date is invalid.
-- **A web app** running locally, pick a sample file or upload one, see the check results, click a rule to see the rows, read the AI report and ask questions.
+- **A web app** running locally, pick a sample file or upload one, see the check results, click a rule to see the rows, read the AI report and ask questions. A sidebar (opened with the ☰ button) lists earlier checks that have a ready report, so you can look at them again. Opening one shows the saved results and report and does not run anything again.
 - **A React frontend, a FastAPI backend and a SQLite database** that stores submissions, files, results and the AI reports. The uploaded file itself is not stored, and neither are the questions you ask or the answers.
 - **An AI agent** that adds insights to the report and answers questions using only figures from the checks.
 
@@ -180,6 +180,7 @@ Not in slice 1:
 
 - Account, ReinsInfo and ReinsScope files. These will be added in later releases.
 - Publishing online, user accounts and logins. The app runs locally.
+- Deleting or searching the saved checks, and showing past questions and answers (they are not stored).
 
 ## Limitations
 
