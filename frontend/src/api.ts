@@ -3,7 +3,7 @@
 export type Outcome = 'Failed' | 'Not run' | 'Not applicable' | 'Passed'
 
 export interface Upload {
-  upload_id: number
+  oed_set_id: number
   file_name: string
   row_count: number | null // null when the file could not be read
 }
@@ -42,10 +42,10 @@ export function createUpload(source: { sample: string } | { file: File }) {
   const form = new FormData()
   if ('sample' in source) form.append('sample', source.sample)
   else form.append('file', source.file)
-  return request<Upload>('/uploads', { method: 'POST', body: form })
+  return request<Upload>('/oed-sets', { method: 'POST', body: form })
 }
 
-export const getResults = (id: number) => request<RuleSummary[]>(`/uploads/${id}/results`)
+export const getResults = (id: number) => request<RuleSummary[]>(`/oed-sets/${id}/check-results`)
 
 export interface AffectedRow {
   field: string
@@ -57,9 +57,9 @@ export interface AffectedRow {
 }
 
 export const getAffectedRows = (id: number, ruleId: string) =>
-  request<AffectedRow[]>(`/uploads/${id}/results/${ruleId}`)
+  request<AffectedRow[]>(`/oed-sets/${id}/check-results/${ruleId}`)
 
-export const resultsCsvUrl = (id: number) => `/api/uploads/${id}/results.csv`
+export const resultsCsvUrl = (id: number) => `/api/oed-sets/${id}/check-results.csv`
 
 export interface Report {
   status: 'pending' | 'ready' | 'failed'
@@ -69,13 +69,13 @@ export interface Report {
   unverified_numbers?: string[] // numbers in the report that are not in the check results
 }
 
-export const getReport = (id: number) => request<Report>(`/uploads/${id}/report`)
+export const getReport = (id: number) => request<Report>(`/oed-sets/${id}/report`)
 
 export const retryReport = (id: number) =>
-  request<Report>(`/uploads/${id}/report`, { method: 'POST' })
+  request<Report>(`/oed-sets/${id}/report`, { method: 'POST' })
 
 export const askQuestion = (id: number, question: string) =>
-  request<{ answer: string; model?: string; unverified_numbers?: string[] }>(`/uploads/${id}/questions`, {
+  request<{ answer: string; model?: string; unverified_numbers?: string[] }>(`/oed-sets/${id}/questions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ question }),

@@ -1,4 +1,4 @@
-"""The file type rule (section 14): worked out from the column names alone."""
+"""The file type rule (section 3): worked out from the column names alone."""
 
 import pytest
 from helpers import ALL_FILES, TESTDATA

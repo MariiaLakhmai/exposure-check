@@ -19,10 +19,10 @@ def models(app):
 def test_the_report_records_the_model_and_the_answer_shows_it(app, client, monkeypatch):
     # A mock reply names itself "mock", whatever AI_MODEL says.
     monkeypatch.setenv("AI_MODEL", "claude-sonnet-5-5")
-    upload_id = upload_sample(client, "loc_row_errors.csv")
-    answer = client.post(f"/uploads/{upload_id}/questions", json={"question": "SF04?"}).json()
+    oed_set_id = upload_sample(client, "loc_row_errors.csv")
+    answer = client.post(f"/oed-sets/{oed_set_id}/questions", json={"question": "SF04?"}).json()
 
-    assert client.get(f"/uploads/{upload_id}/report").json()["model"] == "mock"
+    assert client.get(f"/oed-sets/{oed_set_id}/report").json()["model"] == "mock"
     assert answer["model"] == "mock"
     assert models(app) == [("ready", "mock")]  # the answer is not saved
 

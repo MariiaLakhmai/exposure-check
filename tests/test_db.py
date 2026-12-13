@@ -23,9 +23,9 @@ def test_database_has_the_tables_in_section_8(engine):
 def test_results_come_back_exactly_as_saved(engine, file_name):
     results = run_file(file_name)
     with Session(engine) as session:
-        upload_id = save_upload(session, file_name, "hash", 1, results).oed_set_id
+        oed_set_id = save_upload(session, file_name, "hash", 1, results).oed_set_id
     with Session(engine) as session:
-        assert load_results(session, upload_id) == results
+        assert load_results(session, oed_set_id) == results
 
 
 def test_database_address_is_one_setting(tmp_path, monkeypatch):

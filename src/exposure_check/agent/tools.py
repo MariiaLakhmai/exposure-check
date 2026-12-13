@@ -1,6 +1,6 @@
 """The agent's tools: defined once, used by every mode. They only read.
 
-Each tool reads the saved results of one upload, or the rule definitions. Every figure
+Each tool reads the saved results of one OED set, or the rule definitions. Every figure
 the agent may want is counted here, so that it never has to calculate one.
 """
 
@@ -59,11 +59,11 @@ class ToolError(Exception):
 
 
 class ToolBox:
-    """The tools for one upload. Remembers every call, for the agent log."""
+    """The tools for one OED set. Remembers every call, to save with the report."""
 
-    def __init__(self, engine: Engine, upload_id: int):
+    def __init__(self, engine: Engine, oed_set_id: int):
         self.engine = engine
-        self.upload_id = upload_id
+        self.oed_set_id = oed_set_id
         self.calls: list[dict] = []
 
     def call(self, name: str, arguments: dict) -> str:
@@ -85,8 +85,8 @@ class ToolBox:
         if name == "get_rule_definition":
             return rule_definition(rule_id)
         with Session(self.engine) as session:
-            oed_set = session.get(OedSet, self.upload_id)
-            results = load_results(session, self.upload_id)
+            oed_set = session.get(OedSet, self.oed_set_id)
+            results = load_results(session, self.oed_set_id)
             if name == "get_summary":
                 return summary(oed_set.files[0], results)  # slice 1: one file
         if name == "get_failures_by_field":

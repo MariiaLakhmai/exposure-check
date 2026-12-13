@@ -13,5 +13,5 @@ def toolbox_for(tmp_path, file_name: str, row_count: int | None = 20) -> ToolBox
     engine = open_database(f"sqlite:///{tmp_path / 'agent.db'}")
     with Session(engine) as session:
         saved = save_upload(session, file_name, "hash", row_count, run_file(file_name))
-        upload_id = saved.oed_set_id
-    return ToolBox(engine, upload_id)
+        oed_set_id = saved.oed_set_id
+    return ToolBox(engine, oed_set_id)

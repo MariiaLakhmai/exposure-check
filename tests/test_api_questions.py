@@ -1,4 +1,4 @@
-"""POST /uploads/{id}/questions"""
+"""POST /oed-sets/{oed_set_id}/questions"""
 
 import pytest
 from helpers import upload_sample
@@ -12,8 +12,8 @@ QUESTION = "Which fields have the most errors?"
 
 
 def test_returns_an_answer_clearly_marked_as_mock(client):
-    upload_id = upload_sample(client, "loc_row_errors.csv")
-    response = client.post(f"/uploads/{upload_id}/questions", json={"question": QUESTION})
+    oed_set_id = upload_sample(client, "loc_row_errors.csv")
+    response = client.post(f"/oed-sets/{oed_set_id}/questions", json={"question": QUESTION})
     assert response.status_code == 200
     assert response.json()["mode"] == "mock"
     assert response.json()["answer"].startswith("MOCK ANSWER.")
@@ -29,9 +29,9 @@ def everything_saved(app) -> str:
 
 
 def test_a_question_and_its_answer_are_not_stored(app, client):
-    upload_id = upload_sample(client, "loc_row_errors.csv")
+    oed_set_id = upload_sample(client, "loc_row_errors.csv")
     before = everything_saved(app)
-    answer = client.post(f"/uploads/{upload_id}/questions", json={"question": QUESTION}).json()
+    answer = client.post(f"/oed-sets/{oed_set_id}/questions", json={"question": QUESTION}).json()
     after = everything_saved(app)
     assert after == before  # not a single row added or changed
     assert QUESTION not in after
@@ -45,9 +45,9 @@ def test_a_failed_question_says_why_and_stores_nothing(app, client, monkeypatch)
         raise agent.AgentError("The usage limit is reached.")
 
     monkeypatch.setattr(agent, "answer_question", fail)
-    upload_id = upload_sample(client, "loc_row_errors.csv")
+    oed_set_id = upload_sample(client, "loc_row_errors.csv")
     before = everything_saved(app)
-    response = client.post(f"/uploads/{upload_id}/questions", json={"question": QUESTION})
+    response = client.post(f"/oed-sets/{oed_set_id}/questions", json={"question": QUESTION})
     assert response.status_code == 503
     assert response.json()["detail"] == (
         "The question could not be answered. The usage limit is reached."
@@ -56,25 +56,25 @@ def test_a_failed_question_says_why_and_stores_nothing(app, client, monkeypatch)
 
 
 def test_no_warning_when_every_number_comes_from_the_answers_own_tool_results(client):
-    upload_id = upload_sample(client, "loc_row_errors.csv")
-    answer = client.post(f"/uploads/{upload_id}/questions", json={"question": QUESTION}).json()
+    oed_set_id = upload_sample(client, "loc_row_errors.csv")
+    answer = client.post(f"/oed-sets/{oed_set_id}/questions", json={"question": QUESTION}).json()
     assert any(ch.isdigit() for ch in answer["answer"])
     assert answer["unverified_numbers"] == []
 
 
 def test_warns_about_a_number_no_tool_returned(client, monkeypatch):
     monkeypatch.setattr(agent, "answer_question", lambda *_: agent.Reply("There are 4321987 problems.", "mock"))
-    upload_id = upload_sample(client, "loc_row_errors.csv")
-    response = client.post(f"/uploads/{upload_id}/questions", json={"question": QUESTION})
+    oed_set_id = upload_sample(client, "loc_row_errors.csv")
+    response = client.post(f"/oed-sets/{oed_set_id}/questions", json={"question": QUESTION})
     assert response.json()["unverified_numbers"] == ["4321987"]
 
 
 @pytest.mark.parametrize("body", [{}, {"question": ""}, {"question": "   "}])
 def test_blank_question_is_refused(client, body):
-    upload_id = upload_sample(client, "loc_clean.csv")
-    assert client.post(f"/uploads/{upload_id}/questions", json=body).status_code == 422
+    oed_set_id = upload_sample(client, "loc_clean.csv")
+    assert client.post(f"/oed-sets/{oed_set_id}/questions", json=body).status_code == 422
 
 
 def test_unknown_upload_is_not_found(client):
-    response = client.post("/uploads/999/questions", json={"question": QUESTION})
+    response = client.post("/oed-sets/999/questions", json={"question": QUESTION})
     assert response.status_code == 404

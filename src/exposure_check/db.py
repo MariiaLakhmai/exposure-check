@@ -47,7 +47,7 @@ class OedFile(Base):
 
     oed_file_id: Mapped[int] = mapped_column(primary_key=True)
     oed_set_id: Mapped[int] = mapped_column(ForeignKey("oed_set.oed_set_id"), index=True)
-    # Location, Account, ReinsInfo, ReinsScope or unknown (section 14)
+    # Location, Account, ReinsInfo, ReinsScope or unknown (section 3)
     file_type: Mapped[str] = mapped_column(Text)
     file_name: Mapped[str] = mapped_column(Text)
     file_hash: Mapped[str] = mapped_column(Text)  # SHA-256 of the file's bytes
@@ -55,7 +55,7 @@ class OedFile(Base):
 
 
 class ResultLine(Base):
-    """One line of the results table (section 5)."""
+    """One line of the check results (section 5)."""
 
     __tablename__ = "check_results"
 
@@ -93,6 +93,7 @@ def open_database(url: str | None = None) -> Engine:
     """Connect to the database and create any missing tables.
 
     The address is the DATABASE_URL setting; without it, a SQLite file in the project folder.
+    A database made before these tables existed is not upgraded: delete it and this makes a new one.
     """
     engine = create_engine(url or os.environ.get("DATABASE_URL") or DEFAULT_URL)
     Base.metadata.create_all(engine)

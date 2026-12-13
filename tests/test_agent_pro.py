@@ -83,7 +83,7 @@ def test_claude_gets_only_our_tools(toolbox, monkeypatch):
     assert options.model == "claude-sonnet-5-5"
 
 
-def test_tools_read_the_results_and_are_logged(toolbox):
+def test_tools_read_the_results_and_are_remembered(toolbox):
     tools = {t.name: t for t in pro.sdk_tools(toolbox)}
     reply = asyncio.run(tools["get_failed_rows"].handler({"rule_id": "SF04"}))
     assert json.loads(reply["content"][0]["text"])["failed_count"] == 4
@@ -134,8 +134,8 @@ def test_works_from_inside_the_web_server(client, monkeypatch):
     """The backend calls the agent from a worker thread; the fake checks that path."""
     monkeypatch.setenv("AI_MODE", "pro")
     fake_claude(monkeypatch, result("SF04 failed."))
-    upload = client.post("/uploads", data={"sample": "loc_row_errors.csv"}).json()
-    report = client.get(f"/uploads/{upload['upload_id']}/report").json()
+    upload = client.post("/oed-sets", data={"sample": "loc_row_errors.csv"}).json()
+    report = client.get(f"/oed-sets/{upload['oed_set_id']}/report").json()
     assert (report["status"], report["mode"]) == ("ready", "pro")
     assert report["report"] == "SF04 Wrong data type failed."
 

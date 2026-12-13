@@ -28,7 +28,7 @@ test('the banner is below the file picker and above the results', async ({ page 
   await checkSample(page, 'loc_sf01_missing_column.csv')
   const picker = (await page.getByLabel('Sample file').boundingBox())!
   const banner = (await page.getByRole('region', { name: 'Warning' }).boundingBox())!
-  const results = (await page.getByRole('region', { name: 'Rule results' }).boundingBox())!
+  const results = (await page.getByRole('region', { name: 'Check results' }).boundingBox())!
   expect(banner.y).toBeGreaterThan(picker.y + picker.height)
   expect(results.y).toBeGreaterThan(banner.y + banner.height)
 })

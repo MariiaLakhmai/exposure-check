@@ -56,7 +56,7 @@ test('says the row count is unknown when the file cannot be read', async ({ page
 })
 
 test('says so when the backend cannot be reached', async ({ page }) => {
-  await page.route('**/api/uploads', (route) => route.abort())
+  await page.route('**/api/oed-sets', (route) => route.abort())
   await page.goto('/')
   await page.getByLabel('Sample file').selectOption('loc_clean.csv')
   await page.getByRole('button', { name: 'Check sample' }).click()

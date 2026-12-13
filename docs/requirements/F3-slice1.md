@@ -1,9 +1,9 @@
 # F3 slice 1: checks, AI agent and web app for the Location file
 
-Version: 0.8 (draft)
+Version: 0.9 (draft)
 
 ## 1. Goal
-Upload one OED Location CSV in a web app. Code checks it and shows what is wrong, where, and what could not be checked. An AI agent writes the report from the results and answers questions about them.
+Upload one OED Location CSV in a web app. Code checks it and shows what is wrong, where, and what could not be checked. An AI agent writes the report from the check results and answers questions about them.
 
 ## 2. Input
 - One OED Location file (CSV), uploaded in the web app or picked from the sample files.
@@ -33,14 +33,25 @@ Upload one OED Location CSV in a web app. Code checks it and shows what is wrong
 - FL05: no synonym list yet, so the message ends at 'was ignored.'
 - SF02: {affected outputs} reads 'calculations that need {field}'.
 
+### File type rule (switched off)
+This is not one of the 10 checks and gives no result. It works out which OED file a file is, ready for later versions.
+- The file type is worked out from the column names alone, never from the file name or the values. Capitals and surrounding spaces in column names are ignored, as in the checks. The first match in this order wins:
+  1. ReinsType is present: ReinsInfo
+  2. ReinsNumber is present without ReinsType: ReinsScope
+  3. PolNumber is present: Account
+  4. LocNumber is present: Location
+  5. None of these: unknown
+- The setting FILE_TYPE_DETECTION (in .env) switches the rule on. It is off by default. While it is off, every file is stored as Location. While it is on, the stored type is whatever the rule returns, including unknown, and no file is rejected because of it. A file that cannot be read has no column names, so its type is unknown.
+- In the OED 5.0.0 specification (ods-tools), PolNumber and LocNumber are also (conditionally required) columns of ReinsScope. A ReinsScope file that lacks its required ReinsNumber column would be read as Account or Location. The rule is kept as specified.
+
 ## 4. Rules of behaviour
 - Never fill in, guess or silently convert a value.
 - A rule runs after the rules it depends on. Every rule reports a result for each field it checks: Passed, Failed, Not run (with the blocking rule), Not applicable or Not assessed.
 - Same file in, same result out.
 - The checks are code. The AI agent never runs a check or calculates a figure.
 
-## 5. Results table (code)
-The checks return a results table, one row per rule, field and row, with these columns:
+## 5. Check results (code)
+The checks return the check results, one row per rule, field and row, with these columns:
 
 | Column | Example |
 |---|---|
@@ -55,34 +66,34 @@ The checks return a results table, one row per rule, field and row, with these c
 | value | £260000 |
 | message | The rule's message from section 3, filled in. For Not run: see section 14. |
 
-The checks write this table to the check_results table in the database (section 8), with the ID of the file they checked. The file column repeats the file name saved in oed_file. The backend, frontend and agent all read it from there.
+The checks write the check results to the check_results table in the database (section 8), with the ID of the file they checked. The file column repeats the file name saved in oed_file. The backend, frontend and agent all read it from there.
 
 ## 6. Architecture
-Runs on my computer only. It is not published online. It is shown through a demo video and screenshots in the README, and by screen-sharing in interviews.
+Runs on my computer only. It is not published online. It is shown through a demo video and screenshots in the README.
 
-```
-React frontend  →  FastAPI backend  →  checks (code) + AI agent
-                        ↓
-                     SQLite
-```
+See the [Architecture](../../README.md#architecture) section of the README.
 
 ## 7. Backend (FastAPI)
-The backend runs the checks, stores results, calls the agent and serves the API. API docs are generated automatically at /docs.
+The backend runs the checks, stores check results, calls the agent and serves the API. API docs are generated automatically at /docs.
 
 | Endpoint | What it does |
 |---|---|
 | GET /samples | List the synthetic sample files |
-| POST /uploads | Upload a file or choose a sample; run the checks; return the ID of the submission (the oed_set_id, called upload_id in the response) |
-| GET /uploads/{id}/results | Rule results: one line per rule with result, severity, counts and message |
-| GET /uploads/{id}/results/{rule_id} | Affected rows for one rule |
-| GET /uploads/{id}/results.csv | Download the results table (section 5) as CSV |
-| GET /uploads/{id}/report | The AI report: pending (not ready yet), ready, or failed with the reason |
-| POST /uploads/{id}/report | Try again after the report failed |
-| POST /uploads/{id}/questions | Ask the agent a question. The question and the answer are not stored |
+| POST /oed-sets | Upload a file or choose a sample; run the checks; return the oed_set_id |
+| GET /oed-sets/{oed_set_id}/check-results | Check results by rule: one line per rule with result, severity, counts and message |
+| GET /oed-sets/{oed_set_id}/check-results/{rule_id} | Affected rows for one rule |
+| GET /oed-sets/{oed_set_id}/check-results.csv | Download one CSV file: the AI report first, then a blank row, then the check results (section 5) |
+| GET /oed-sets/{oed_set_id}/report | The AI report: pending (not ready yet), ready, or failed with the reason |
+| POST /oed-sets/{oed_set_id}/report | Try again after the report failed |
+| POST /oed-sets/{oed_set_id}/questions | Ask the agent a question. The question and the answer are not stored |
 
-The AI report is generated automatically after the checks finish, without the user asking. POST /uploads returns without waiting for the report.
+The AI report is generated automatically after the checks finish, without the user asking. POST /oed-sets returns without waiting for the report.
 
-If the report cannot be generated (for example, the usage limit is reached), the API returns a "failed" status with the reason. The rule results are not affected.
+**CSV and Excel.** Excel reads a cell that starts with =, +, -, @, a tab or a carriage return as a formula, so the CSV guards against that. It changes the CSV only, never the stored data or the screen:
+- In the report lines, a leading "- " bullet is written as "• ". Any other line that starts with one of those characters gets a ' in front.
+- In the check results, any text cell that starts with one of those characters gets a ' in front. This covers every text that comes from the uploaded file: the file name, the field (a column name from the file), the value and the message (which can quote the file's values). Plain numbers such as -5 or +7 are left as they are.
+
+If the report cannot be generated (for example, the usage limit is reached), the API returns a "failed" status with the reason. The check results are not affected.
 
 ## 8. Database (SQLite)
 One file, no setup. Accessed through SQLAlchemy, so it can be switched to PostgreSQL by changing one setting.
@@ -91,35 +102,19 @@ One file, no setup. Accessed through SQLAlchemy, so it can be switched to Postgr
 |---|---|
 | oed_set | oed_set_id, upload time. One submission, which can later hold up to four OED files |
 | oed_file | oed_file_id, oed_set_id, file type, file name, file hash, row count. One file in a submission |
-| check_results | check_result_id, oed_file_id, and the results table (section 5) |
+| check_results | check_result_id, oed_file_id, and the check results (section 5) |
 | agent_report | agent_report_id, oed_set_id, status (ready or failed), report, failure_reason, tool_calls (each with inputs and outputs), model, time |
 
-In this slice each submission holds one file, and its file type is always Location. The row count is empty when the file could not be read. There are no tables for location or account records. The uploaded file itself is not stored.
-
-The ID in the API addresses (section 7) is the oed_set_id. A database made before these tables existed is not upgraded: delete it and the app makes a new one.
-
-Each attempt at the AI report is one row in agent_report. If it worked, status is ready, report holds the report and failure_reason is empty. If it failed, status is failed, failure_reason holds the reason and report is empty. "Try again" adds a new row, and the latest row is the one shown. A report that has no row yet is shown as pending.
-
-Questions, answers and the tool calls behind them are not stored anywhere in the database. The app prints unexpected errors in the backend's Terminal window, without the question or the answer. In `pro` mode, Claude Code is told not to save the session on this computer either.
-
 ## 9. Frontend (React)
-- **Look:** calm, clean and editorial. Warm off-white background, Source Serif 4 for headings and Inter for text (free Google Fonts, bundled with the app), one muted earthy accent colour for buttons and links, generous white space, rounded cards with thin borders and no heavy shadows. It does not copy Anthropic's or Claude's logo, brand fonts or design.
-- **Status colours:** soft colours for Failed, Warning, Not run and Passed, always with the text label as well. Text meets accessibility contrast (WCAG AA).
-- **Layout:** the file picker at the top, then the warning banner (if any), then the rule results and affected rows on the left, with the AI report and question box on the right. On narrow screens they are stacked.
+- **Layout:** the file picker at the top, then the warning banner (if any), then the check results and affected rows on the left, with the AI report and question box on the right. On narrow screens they are stacked.
+- **File upload and samples:** upload an OED Location CSV or pick a synthetic sample file. The checks run straight away.
 - **Warning banner:** shown when a Blocking rule fails. It says some checks could not run, and gives each such rule's ID, name and message.
-- **Rule names:** users won't remember rule IDs, so the rule name (the Defect column in section 3) is always shown next to the ID, e.g. "SF04 Wrong data type": in the rule list, the affected rows table, the warning banner and the CSV export. The names are read from the rule definitions in code, not typed again in the frontend.
-- **Rule descriptions:** each rule in the list has an info icon. Hovering over it or clicking it shows a short plain-English description of the rule, based on its business rule.
-- **Sample files:** pick one of the synthetic test files instead of uploading, for demos.
-- **Upload** an OED Location CSV. The checks run straight away.
-- **Rule results:** one line per rule with its result, severity, counts (Failed, Not run, Not applicable, Passed) and message.
-  - Each rule's overall result: Failed if any field failed, otherwise Not run if any was skipped, otherwise Passed.
-- **Click a rule** to see the affected rows: rule ID and name, row, field, value, message.
-- **Export CSV:** the report on screen is the main output. A secondary button downloads the results table as CSV, one line per rule, field and row, with the columns in section 5, plus rule_name after rule_id.
-- **AI report**, written by the agent from the rule results (section 10). It is generated automatically after the checks finish, without the user asking. The screen shows the rule results straight away and the report when it is ready.
-  - If the report fails, the screen shows "The report could not be generated" with the reason and a "Try again" button.
-- **Question box:** the user asks about the results; the agent answers. Questions and answers are shown on the screen only. They are not stored, and they are gone when the page is reloaded or another file is chosen.
-- Under each report and answer, the name of the model that wrote it, in small grey text.
-- Nice to have: **download** the report.
+- **Check results:** one line per rule with its result, severity, counts (Failed, Not run, Not applicable, Passed) and message. The overall result is Failed if any field failed, otherwise Not run if any was skipped, otherwise Passed. Each rule shows its name next to its ID, e.g. "SF04 Wrong data type", and has an info icon with a short plain-English description.
+- **Affected rows:** click a rule to see its rule ID and name, row, field, value and message.
+- **AI report:** written by the agent from the check results (section 10), automatically after the checks finish. If it fails, the screen shows "The report could not be generated", the reason and a "Try again" button.
+- **Question box:** the user asks about the results and the agent answers. Questions and answers are shown on screen only and are gone when the page is reloaded or another file is chosen.
+- **CSV export:** a secondary button downloads one file, check_results_{oed_set_id}.csv. It starts with the AI report, one row per paragraph or bullet, each with a label in the first column: the status (ready, pending or failed), the model that wrote it, the report lines, and any warning about numbers that no tool returned. A pending report says it is not ready yet, and a failed one gives its reason. Then comes a blank row, then the check results, one line per rule, field and row, with the columns in section 5 and rule_name after rule_id. The CSV is made safe for Excel (section 7): bullets are written as "•" and text that Excel could read as a formula gets a ' in front.
+- **Accessibility:** status colours always come with the text label (Failed, Warning, Not run, Passed), and text meets WCAG AA contrast.
 
 ## 10. AI agent
 - Uses Claude only. One setting in `.env`, `AI_MODE`, decides how the agent reaches Claude:
@@ -135,7 +130,7 @@ Questions, answers and the tool calls behind them are not stored anywhere in the
 - `api` mode is tested with fake API responses only. No real API calls are made until I switch it on.
 - The model name is set in `.env` as `AI_MODEL`. If it is not set, `claude-sonnet-5-5`.
 - The agent can use only its own read-only tools: no files, Terminal or web.
-- It works only through tools: code functions that read the results (the check_results table) and the rule definitions in section 3. For example:
+- It works only through tools: code functions that read the check results (the check_results table) and the rule definitions in section 3. For example:
   - summary per rule (result and counts)
   - failures by field
   - failed rows for a rule
@@ -144,7 +139,7 @@ Questions, answers and the tool calls behind them are not stored anywhere in the
 - **Answers:** every answer gives the rule ID, the rule's output (what is wrong, in which rows, how many) and why, based on the rule's definition.
 - Whenever it mentions a rule, in the report or an answer, it gives the rule name with the ID, e.g. "SF04 Wrong data type".
 - It never calculates a figure. Every number comes from a tool result.
-- If the results can't answer a question, it says so in fixed wording: "This cannot be determined from the check results."
+- If the check results can't answer a question, it says so in fixed wording: "This cannot be determined from the check results."
 - It does not fix or guess values.
 - For a report, every tool call, its inputs and outputs are saved with it in the agent_report table. For a question they are not saved: they are used to check the answer and then dropped.
 - The model that wrote each report is saved with it. The model that wrote an answer is shown with the answer and not saved. The name is taken from the response itself, not from `AI_MODEL`. In mock mode it is `mock`.
@@ -160,16 +155,16 @@ Questions, answers and the tool calls behind them are not stored anywhere in the
 ## 12. Out of scope
 Not in this version:
 - Other OED files: Account, ReinsInfo and ReinsScope. Only the Location file is checked. There are no checks for the other file types and no checks across files.
-- Using the file type rule (section 14). It is built and tested but switched off.
+- Using the file type rule (section 3). It is built and tested but switched off.
 - Publishing online, user accounts and logins.
 
 ## 13. Build order and done when
 
 | Step | Build | Done when |
 |---|---|---|
-| 1 | Checks and the results table | The clean file has no failures; every planted error in answer_key.md is reported with the right rule ID, count and rows |
-| 2 | Database and backend API | Submissions, files and results are saved (in oed_set, oed_file and check_results) and returned by every endpoint; API tests pass |
-| 3 | Frontend | The rule results and affected rows show for every test file, including Not run |
+| 1 | Checks and the check results | The clean file has no failures; every planted error in answer_key.md is reported with the right rule ID, count and rows |
+| 2 | Database and backend API | Submissions, files and check results are saved (in oed_set, oed_file and check_results) and returned by every endpoint; API tests pass |
+| 3 | Frontend | The check results and affected rows show for every test file, including Not run |
 | 4 | AI agent | For a fixed set of questions about the test files, every number in the answer matches a tool result and the right rule IDs are cited |
 | 5 | Demo | A 2-minute demo video and screenshots are in the README |
 
@@ -189,17 +184,6 @@ All tests pass at every step.
 
 ### Reporting
 - Row numbers are data rows: row 1 is the first row under the header. FL01 is the exception and reports line numbers in the file (the header is line 1).
-- The results table gives results per rule, field and row.
+- The check results give a result per rule, field and row.
 - The Not run message is 'Not run on {n} values in {fields}: blocked by {rule} ({reason})', where {reason} is the blocking rule's defect name and fields are listed alphabetically. For example: 'Not run on 4 values in BuildingTIV, ContentsTIV, OtherTIV, YearBuilt: blocked by SF04 (Wrong data type)'. When the whole file is stopped (FL01, FL02, FL04) there are no values to count, so it is 'Not run: blocked by {rule} ({reason})'.
-- The rule results on screen give one result per rule: Failed if any field failed, otherwise Not run if any was skipped, otherwise Passed.
-
-### File type
-- The file type is worked out from the column names alone, never from the file name or the values. Capitals and surrounding spaces in column names are ignored, as in the checks. The first match in this order wins:
-  1. ReinsType is present: ReinsInfo
-  2. ReinsNumber is present without ReinsType: ReinsScope
-  3. PolNumber is present: Account
-  4. LocNumber is present: Location
-  5. None of these: unknown
-- A file that cannot be read has no column names, so when the rule is on its type is unknown.
-- The setting FILE_TYPE_DETECTION (in .env) switches the rule on. It is off by default. While it is off, every file is stored as Location. While it is on, the stored type is whatever the rule returns, including unknown, and no file is rejected because of it.
-- Checked against the OED 5.0.0 specification in ods-tools: ReinsType is only in ReinsInfo, and ReinsNumber is required in both ReinsInfo and ReinsScope. PolNumber and LocNumber are also (conditionally required) columns of ReinsScope. The order above handles any ReinsScope file that has its required ReinsNumber column. One that lacks it would be read as Account or Location. The rule is kept as specified.
+- The check results on screen give one result per rule: Failed if any field failed, otherwise Not run if any was skipped, otherwise Passed.

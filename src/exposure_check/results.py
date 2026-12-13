@@ -1,4 +1,4 @@
-"""The results table (section 5 of the requirements) and the one-line-per-rule summary."""
+"""The check results (section 5 of the requirements) and the one-line-per-rule summary."""
 
 from collections import Counter
 from dataclasses import dataclass, replace

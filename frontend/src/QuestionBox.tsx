@@ -3,7 +3,7 @@ import { askQuestion } from './api'
 import { ModelName } from './ModelName'
 import { NumberWarning } from './NumberWarning'
 
-export function QuestionBox({ uploadId }: { uploadId: number }) {
+export function QuestionBox({ oedSetId }: { oedSetId: number }) {
   const [question, setQuestion] = useState('')
   const [answers, setAnswers] = useState<
     { question: string; answer: string; model?: string; unverified?: string[] }[]
@@ -15,7 +15,7 @@ export function QuestionBox({ uploadId }: { uploadId: number }) {
     setBusy(true)
     setError('')
     try {
-      const { answer, model, unverified_numbers } = await askQuestion(uploadId, question)
+      const { answer, model, unverified_numbers } = await askQuestion(oedSetId, question)
       const entry = { question, answer, model, unverified: unverified_numbers }
       setAnswers((earlier) => [...earlier, entry])
       setQuestion('')
