@@ -137,12 +137,43 @@ def affected_rows(rule_id: str, oed_set: ExistingOedSet, session: Database) -> l
     ]
 
 
+# Excel reads a cell that starts with one of these as a formula.
+FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
+
+
+def safe_for_excel(text: str) -> str:
+    """Put a ' in front of text that Excel could read as a formula, so it shows as text."""
+    return "'" + text if text.startswith(FORMULA_STARTS) else text
+
+
+def report_rows(report: "Report") -> list[list[str]]:
+    """The AI report as CSV rows: a label, then its text. One row per paragraph or bullet."""
+    rows = [["Report status", report.status]]
+    if report.status == "pending":
+        rows.append(["Report", "The report is not ready yet."])
+    elif report.status == "failed":
+        rows.append(["Report failure reason", report.reason])
+    else:
+        if report.model:
+            rows.append(["Report model", report.model])
+        rows += [["Report", line] for line in report.report.splitlines() if line.strip()]
+        if report.unverified_numbers:
+            numbers = ", ".join(report.unverified_numbers)
+            rows.append(["Warning", f"Numbers in the report that are not in the check results: {numbers}"])
+    return [[label, safe_for_excel(text)] for label, text in rows]
+
+
 @router.get("/oed-sets/{oed_set_id}/check-results.csv", response_class=Response)
 def download_results(oed_set: ExistingOedSet, session: Database) -> Response:
-    """Download the results table: one line per rule, field and row, with the rule name."""
+    """Download one CSV: the AI report first, a blank row, then the check results.
+
+    The check results are one line per rule, field and row, with the rule name.
+    """
     columns = [f.name for f in fields(Result)]
     columns.insert(columns.index("rule_id") + 1, "rule_name")
     out = io.StringIO()
+    csv.writer(out).writerows(report_rows(latest_report(session, oed_set.oed_set_id)))
+    csv.writer(out).writerow([])
     writer = csv.DictWriter(out, fieldnames=columns)
     writer.writeheader()
     writer.writerows(
@@ -153,7 +184,9 @@ def download_results(oed_set: ExistingOedSet, session: Database) -> Response:
         # The byte order mark makes Excel read characters such as £ correctly.
         content=out.getvalue().encode("utf-8-sig"),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="check_results_{oed_set.oed_set_id}.csv"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="check_results_{oed_set.oed_set_id}.csv"'
+        },
     )
 
 
