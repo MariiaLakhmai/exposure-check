@@ -100,7 +100,7 @@ The ID in the API addresses (section 7) is the oed_set_id. A database made befor
 
 Each attempt at the AI report is one row in agent_report. If it worked, status is ready, report holds the report and failure_reason is empty. If it failed, status is failed, failure_reason holds the reason and report is empty. "Try again" adds a new row, and the latest row is the one shown. A report that has no row yet is shown as pending.
 
-Questions, answers and the tool calls behind them are not stored anywhere in the database. The app prints unexpected errors in the backend's Terminal window, without the question or the answer.
+Questions, answers and the tool calls behind them are not stored anywhere in the database. The app prints unexpected errors in the backend's Terminal window, without the question or the answer. In `pro` mode, Claude Code is told not to save the session on this computer either.
 
 ## 9. Frontend (React)
 - **Look:** calm, clean and editorial. Warm off-white background, Source Serif 4 for headings and Inter for text (free Google Fonts, bundled with the app), one muted earthy accent colour for buttons and links, generous white space, rounded cards with thin borders and no heavy shadows. It does not copy Anthropic's or Claude's logo, brand fonts or design.

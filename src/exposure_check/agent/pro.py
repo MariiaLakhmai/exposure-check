@@ -85,6 +85,7 @@ def options(toolbox: ToolBox, model: str, folder: str) -> ClaudeAgentOptions:
         setting_sources=[],  # ignore your Claude Code settings and CLAUDE.md files
         max_turns=MAX_TURNS,
         cwd=folder,  # an empty folder
+        extra_args={"no-session-persistence": None},  # Claude Code keeps no copy of the chat
     )
 
 
