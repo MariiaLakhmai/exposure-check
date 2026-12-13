@@ -1,6 +1,6 @@
 # F3 slice 1: checks, AI agent and web app for the Location file
 
-Version: 0.9 (draft)
+Version: 1.0 (draft)
 
 ## 1. Goal
 Upload one OED Location CSV in a web app. Code checks it and shows what is wrong, where, and what could not be checked. An AI agent writes the report from the check results and answers questions about them.
@@ -87,7 +87,7 @@ The backend runs the checks, stores check results, calls the agent and serves th
 | POST /oed-sets/{oed_set_id}/report | Try again after the report failed |
 | POST /oed-sets/{oed_set_id}/questions | Ask the agent a question. The question and the answer are not stored |
 
-The AI report is generated automatically after the checks finish, without the user asking. POST /oed-sets returns without waiting for the report.
+The AI report is generated automatically after the checks finish, without the user asking. POST /oed-sets returns without waiting for the report. The report response also lists any numbers that no tool returned and any format problems (section 10).
 
 **CSV and Excel.** Excel reads a cell that starts with =, +, -, @, a tab or a carriage return as a formula, so the CSV guards against that. It changes the CSV only, never the stored data or the screen:
 - In the report lines, a leading "- " bullet is written as "• ". Any other line that starts with one of those characters gets a ' in front.
@@ -111,9 +111,9 @@ One file, no setup. Accessed through SQLAlchemy, so it can be switched to Postgr
 - **Warning banner:** shown when a Blocking rule fails. It says some checks could not run, and gives each such rule's ID, name and message.
 - **Check results:** one line per rule with its result, severity, counts (Failed, Not run, Not applicable, Passed) and message. The overall result is Failed if any field failed, otherwise Not run if any was skipped, otherwise Passed. Each rule shows its name next to its ID, e.g. "SF04 Wrong data type", and has an info icon with a short plain-English description.
 - **Affected rows:** click a rule to see its rule ID and name, row, field, value and message.
-- **AI report:** written by the agent from the check results (section 10), automatically after the checks finish. If it fails, the screen shows "The report could not be generated", the reason and a "Try again" button.
+- **AI report:** written from the check results (section 10), automatically after the checks finish. A warning under it lists any numbers that are not in the check results and any format problems. If it fails, the screen shows "The report could not be generated", the reason and a "Try again" button.
 - **Question box:** the user asks about the results and the agent answers. Questions and answers are shown on screen only and are gone when the page is reloaded or another file is chosen.
-- **CSV export:** a secondary button downloads one file, check_results_{oed_set_id}.csv. It starts with the AI report, one row per paragraph or bullet, each with a label in the first column: the status (ready, pending or failed), the model that wrote it, the report lines, and any warning about numbers that no tool returned. A pending report says it is not ready yet, and a failed one gives its reason. Then comes a blank row, then the check results, one line per rule, field and row, with the columns in section 5 and rule_name after rule_id. The CSV is made safe for Excel (section 7): bullets are written as "•" and text that Excel could read as a formula gets a ' in front.
+- **CSV export:** a secondary button downloads one file, check_results_{oed_set_id}.csv. It starts with the AI report, one row per paragraph or bullet, each with a label in the first column: the status (ready, pending or failed), the model that wrote it, the report lines, and any warnings (numbers that no tool returned, format problems). A pending report says it is not ready yet, and a failed one gives its reason. Then comes a blank row, then the check results, one line per rule, field and row, with the columns in section 5 and rule_name after rule_id. The CSV is made safe for Excel (section 7): bullets are written as "•" and text that Excel could read as a formula gets a ' in front.
 - **Accessibility:** status colours always come with the text label (Failed, Warning, Not run, Passed), and text meets WCAG AA contrast.
 
 ## 10. AI agent
@@ -135,7 +135,10 @@ One file, no setup. Accessed through SQLAlchemy, so it can be switched to Postgr
   - failures by field
   - failed rows for a rule
   - a rule's definition (business rule, depends on, message)
-- **Report:** what is wrong overall, the main issues (most serious first), where they cluster, and what could not be checked.
+  - top issues: the failed rules, most serious first, up to 5, with the fields, rows and example values, and the fixed wording below
+  - patterns: facts found by code (see Report format)
+  - verdict: yes, not yet or no, the biggest blocker, and the checks not run
+- **Report:** three parts, Top issues, Patterns and Verdict, in the format below.
 - **Answers:** every answer gives the rule ID, the rule's output (what is wrong, in which rows, how many) and why, based on the rule's definition.
 - Whenever it mentions a rule, in the report or an answer, it gives the rule name with the ID, e.g. "SF04 Wrong data type".
 - It never calculates a figure. Every number comes from a tool result.
@@ -146,6 +149,55 @@ One file, no setup. Accessed through SQLAlchemy, so it can be switched to Postgr
 - Code checks every report and answer: each number written in digits must appear in a tool result or in the question. If one does not, the screen shows a warning naming it. For a report, the check is made when the report is read, from the tool calls saved with it. For an answer, it is made when the answer is written, from that answer's own tool results, and the warning is sent back with the answer.
 - Code adds the rule name after any rule ID the agent gives without it.
 - If a question cannot be answered because the agent fails (for example, the usage limit is reached), the screen says why and keeps the question in the box. Nothing is stored.
+
+### Report format
+The report has three parts. Their headings are on their own lines, in this order: **Top issues**, **Patterns**, **Verdict**. Code writes the headings, the What lines, the fixed wording, Patterns and Verdict. The AI writes only the "AI insight" sentences.
+
+**Top issues:** up to 5 failed rules, most serious first: Blocking, then Error, then Warning; within a severity the rule affecting the most rows, then the order the rules run. Each issue has:
+- **What:** rule ID and name, the fields and rows affected, and an example value.
+- **Possible root cause**
+- **Possible impact**
+- **Next**
+
+Each of the last three has two parts. First the fixed wording for the rule (table below), added by code. Then "AI insight:" and a sentence the AI wrote for this case, from the fields, rows, counts and example values the tools give and the rule's definition. If the AI has nothing to add it writes "None". If more than 5 rules failed, a "Not shown:" line names the others. If no rule failed, the part says "None".
+
+**Patterns:** written by code. Rows that fail more than one rule, fields that fail more than one rule, and a rule that fails in 3 or more different fields. "None" if there are none.
+
+**Verdict:** written by code, in three lines: "Yes.", "Not yet." or "No."; the biggest blocker; and one line on the checks not run ("Checks not run: None." if all ran).
+
+In mock mode the first line says the report is a mock, and every AI insight reads "AI insight (mock): not written, no AI was used."
+
+### Verdict rule
+Decided by code, never by the AI:
+1. **No** if any Blocking rule failed (FL01, FL02, FL04, SF01). The biggest blocker is the first of them in the order the rules run.
+2. **Not yet** if no Blocking rule failed but at least one Error rule failed (SF02, SF04, SF05, SF07a, SF08). The biggest blocker is the Error rule that failed in the most distinct rows. A tie goes to the rule that runs first.
+3. **Yes** otherwise: nothing failed, or only the Warning rule (FL05) did. The biggest blocker is "None". This means the file passed the checks. It does not mean the data is correct.
+
+### Fixed wording per rule
+Added by code under Possible root cause, Possible impact and Next. It contains no digits and no values.
+
+| Rule | Possible root cause | Possible impact | Next |
+|---|---|---|---|
+| FL01 | Lines with a different number of values from the header, often a stray comma or quote. | No location can be used. The file cannot be read, so no other check ran. | Ask the sender for a re-export as UTF-8, comma-separated text, and tell them which lines failed. |
+| FL02 | The export ran before any data was added. | There are no locations to model. | Ask the sender whether the file was exported before any data was added. |
+| FL04 | A column was added twice during the export. | The values of the duplicated field cannot be told apart, so no later check ran. | Ask the sender which column is correct, and for a file with one column per field. |
+| FL05 | A helper or notes column left in the export. | The extra column is ignored, so nothing in it reaches the model. | Ask the sender whether the column is needed and, if so, which OED field it should be. |
+| SF01 | The column was left out of the export settings. | Without this required column the model has no value for the field in any location, and the checks that depend on it did not run. | Ask the sender for a file that includes the column. |
+| SF02 | The source system does not hold the value, or the export dropped it. | These locations are left out of every calculation that needs the field. | Ask the sender to supply the missing values from their source system. |
+| SF04 | The values were exported with formatting, or typed by hand. | These values cannot be read as the type OED expects, so they cannot be used as written. The range check could not run on them. | Ask the sender how these values were exported (for example with currency symbols or thousands separators) and for a re-export in plain numbers. |
+| SF05 | A typing slip, or a wrong sign or unit. | These values are outside the range OED allows, so they cannot be trusted as they are. | Ask the sender to confirm these values against their source system. |
+| SF07a | Local or older codes rather than OED codes. | The location may not match the model's data for this field. | Ask the sender which code list these values came from, and whether they were mapped to OED codes. |
+| SF08 | Dates exported in a local format. | The location may be assigned to the wrong policy period. | Ask the sender which date format their system exports, and for dates written as YYYY-MM-DD. |
+
+### Checks on the report
+All are done by code when the report is read. A problem shows as a warning under the report. The report is still shown.
+- Every number written in digits must appear in a tool result (see above).
+- The three headings are present, each on its own line, in order.
+- No part is empty. A part with nothing to say contains "None", and "None" is not used when the tools found something.
+- Each issue has What, Possible root cause, Possible impact and Next in that order, and each of the last three has an AI insight.
+- The report was built from the top issues, patterns and verdict tools.
+
+Code cannot check that an AI insight avoids suggesting a replacement value in words. The AI is told never to. A replacement value written in digits is caught by the number check.
 
 ## 11. Integrations
 - **ods-tools:** OED field definitions and code lists.
@@ -165,7 +217,7 @@ Not in this version:
 | 1 | Checks and the check results | The clean file has no failures; every planted error in answer_key.md is reported with the right rule ID, count and rows |
 | 2 | Database and backend API | Submissions, files and check results are saved (in oed_set, oed_file and check_results) and returned by every endpoint; API tests pass |
 | 3 | Frontend | The check results and affected rows show for every test file, including Not run |
-| 4 | AI agent | For a fixed set of questions about the test files, every number in the answer matches a tool result and the right rule IDs are cited |
+| 4 | AI agent | For a fixed set of questions about the test files, every number in the answer matches a tool result and the right rule IDs are cited. The report for every test file passes the format check |
 | 5 | Demo | A 2-minute demo video and screenshots are in the README |
 
 All tests pass at every step.
