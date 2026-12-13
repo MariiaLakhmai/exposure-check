@@ -11,7 +11,7 @@ from dataclasses import asdict
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from ..db import Upload, load_results
+from ..db import OedFile, OedSet, load_results
 from ..results import FAILED, NOT_RUN, Result, summarise
 from ..rules import DESCRIPTIONS, RULES
 
@@ -85,10 +85,10 @@ class ToolBox:
         if name == "get_rule_definition":
             return rule_definition(rule_id)
         with Session(self.engine) as session:
-            upload = session.get(Upload, self.upload_id)
+            oed_set = session.get(OedSet, self.upload_id)
             results = load_results(session, self.upload_id)
             if name == "get_summary":
-                return summary(upload, results)
+                return summary(oed_set.files[0], results)  # slice 1: one file
         if name == "get_failures_by_field":
             return failures_by_field(results)
         return failed_rows(rule_id, results)
@@ -98,12 +98,12 @@ def with_name(rule_id: str) -> str:
     return f"{rule_id} {RULES[rule_id].defect}"
 
 
-def summary(upload: Upload, results: list[Result]) -> dict:
+def summary(oed_file: OedFile, results: list[Result]) -> dict:
     rules = summarise(results)
     failed = [r for r in results if r.result == FAILED]
     return {
-        "file": upload.file_name,
-        "data_rows_in_file": upload.row_count,  # null: the file could not be read
+        "file": oed_file.file_name,
+        "data_rows_in_file": oed_file.row_count,  # null: the file could not be read
         "totals": {
             "rules": len(rules),
             "rules_failed": sum(r.result == FAILED for r in rules),

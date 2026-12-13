@@ -95,9 +95,16 @@ One setting, `AI_MODE` in `.env`, decides how the agent works.
 
 ## Data model
 
-The app stores upload details, rule results and the agent's log. The uploaded file itself is not stored.
+The app stores four tables. The uploaded file itself is not stored.
 
-The model can be extended to cover up to four OED files (Location, Account, ReinsInfo and ReinsScope) in one submission. Slice 1 handles the Location file only.
+| Table | Holds |
+|---|---|
+| `oed_set` | One submission: its ID and upload time |
+| `oed_file` | One file in a submission: its type, name, hash and row count |
+| `report_results` | The rule results for one file |
+| `agent_log` | The agent's reports and answers for one submission, with each tool call |
+
+A submission can hold up to four OED files (Location, Account, ReinsInfo and ReinsScope). Slice 1 accepts the Location file only, so each submission holds one file, always typed Location. The file type rule, which reads the column names, is built and tested but switched off (`FILE_TYPE_DETECTION` in `.env`). There are no tables for location or account records.
 
 > **Note:** ERD to be added.
 
