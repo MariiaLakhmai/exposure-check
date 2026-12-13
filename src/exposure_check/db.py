@@ -57,9 +57,9 @@ class OedFile(Base):
 class ResultLine(Base):
     """One line of the results table (section 5)."""
 
-    __tablename__ = "report_results"
+    __tablename__ = "check_results"
 
-    report_result_id: Mapped[int] = mapped_column(primary_key=True)  # keeps the lines in order
+    check_result_id: Mapped[int] = mapped_column(primary_key=True)  # keeps the lines in order
     oed_file_id: Mapped[int] = mapped_column(ForeignKey("oed_file.oed_file_id"), index=True)
     file: Mapped[str] = mapped_column(Text)
     rule_id: Mapped[str] = mapped_column(Text)
@@ -73,16 +73,17 @@ class ResultLine(Base):
     message: Mapped[str] = mapped_column(Text)
 
 
-class AgentLog(Base):
-    __tablename__ = "agent_log"
+class AgentReport(Base):
+    """One attempt at the AI report. Questions and answers are not stored anywhere."""
 
-    agent_log_id: Mapped[int] = mapped_column(primary_key=True)
+    __tablename__ = "agent_report"
+
+    agent_report_id: Mapped[int] = mapped_column(primary_key=True)
     oed_set_id: Mapped[int] = mapped_column(ForeignKey("oed_set.oed_set_id"), index=True)
-    # "report" or "question"; "report_failed" or "question_failed" if the agent failed
-    kind: Mapped[str] = mapped_column(Text)
-    question: Mapped[str] = mapped_column(Text)  # empty for a report
+    status: Mapped[str] = mapped_column(Text)  # "ready" or "failed"
+    report: Mapped[str] = mapped_column(Text)  # empty if the attempt failed
+    failure_reason: Mapped[str] = mapped_column(Text)  # empty if the attempt worked
     tool_calls: Mapped[list] = mapped_column(JSON)  # each with its inputs and outputs
-    answer: Mapped[str] = mapped_column(Text)
     # The model named in the response. Empty if the agent failed.
     model: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[str] = mapped_column(Text, default=utc_now)
@@ -127,6 +128,6 @@ def load_results(session: Session, oed_set_id: int) -> list[Result]:
         select(ResultLine)
         .join(OedFile)
         .where(OedFile.oed_set_id == oed_set_id)
-        .order_by(OedFile.oed_file_id, ResultLine.report_result_id)
+        .order_by(OedFile.oed_file_id, ResultLine.check_result_id)
     )
     return [Result(**{f.name: getattr(line, f.name) for f in fields(Result)}) for line in lines]

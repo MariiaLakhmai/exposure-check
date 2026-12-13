@@ -15,7 +15,7 @@ def engine(tmp_path):
 
 def test_database_has_the_tables_in_section_8(engine):
     assert sorted(inspect(engine).get_table_names()) == [
-        "agent_log", "oed_file", "oed_set", "report_results",
+        "agent_report", "check_results", "oed_file", "oed_set",
     ]  # fmt: skip
 
 

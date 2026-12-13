@@ -1,6 +1,6 @@
 # F3 slice 1: checks, AI agent and web app for the Location file
 
-Version: 0.7 (draft)
+Version: 0.8 (draft)
 
 ## 1. Goal
 Upload one OED Location CSV in a web app. Code checks it and shows what is wrong, where, and what could not be checked. An AI agent writes the report from the results and answers questions about them.
@@ -55,7 +55,7 @@ The checks return a results table, one row per rule, field and row, with these c
 | value | £260000 |
 | message | The rule's message from section 3, filled in. For Not run: see section 14. |
 
-The checks write this table to the database (section 8). The backend, frontend and agent all read it from there.
+The checks write this table to the check_results table in the database (section 8), with the ID of the file they checked. The file column repeats the file name saved in oed_file. The backend, frontend and agent all read it from there.
 
 ## 6. Architecture
 Runs on my computer only. It is not published online. It is shown through a demo video and screenshots in the README, and by screen-sharing in interviews.
@@ -72,13 +72,13 @@ The backend runs the checks, stores results, calls the agent and serves the API.
 | Endpoint | What it does |
 |---|---|
 | GET /samples | List the synthetic sample files |
-| POST /uploads | Upload a file or choose a sample; run the checks; return an upload ID |
+| POST /uploads | Upload a file or choose a sample; run the checks; return the ID of the submission (the oed_set_id, called upload_id in the response) |
 | GET /uploads/{id}/results | Rule results: one line per rule with result, severity, counts and message |
 | GET /uploads/{id}/results/{rule_id} | Affected rows for one rule |
 | GET /uploads/{id}/results.csv | Download the results table (section 5) as CSV |
 | GET /uploads/{id}/report | The AI report: pending (not ready yet), ready, or failed with the reason |
 | POST /uploads/{id}/report | Try again after the report failed |
-| POST /uploads/{id}/questions | Ask the agent a question |
+| POST /uploads/{id}/questions | Ask the agent a question. The question and the answer are not stored |
 
 The AI report is generated automatically after the checks finish, without the user asking. POST /uploads returns without waiting for the report.
 
@@ -91,12 +91,16 @@ One file, no setup. Accessed through SQLAlchemy, so it can be switched to Postgr
 |---|---|
 | oed_set | oed_set_id, upload time. One submission, which can later hold up to four OED files |
 | oed_file | oed_file_id, oed_set_id, file type, file name, file hash, row count. One file in a submission |
-| report_results | report_result_id, oed_file_id, and the results table (section 5) |
-| agent_log | agent_log_id, oed_set_id, question or report request, each tool call with inputs and outputs, answer, model, time |
+| check_results | check_result_id, oed_file_id, and the results table (section 5) |
+| agent_report | agent_report_id, oed_set_id, status (ready or failed), report, failure_reason, tool_calls (each with inputs and outputs), model, time |
 
 In this slice each submission holds one file, and its file type is always Location. The row count is empty when the file could not be read. There are no tables for location or account records. The uploaded file itself is not stored.
 
-The ID in the API addresses (section 7) is the oed_set_id.
+The ID in the API addresses (section 7) is the oed_set_id. A database made before these tables existed is not upgraded: delete it and the app makes a new one.
+
+Each attempt at the AI report is one row in agent_report. If it worked, status is ready, report holds the report and failure_reason is empty. If it failed, status is failed, failure_reason holds the reason and report is empty. "Try again" adds a new row, and the latest row is the one shown. A report that has no row yet is shown as pending.
+
+Questions, answers and the tool calls behind them are not stored anywhere in the database. The app prints unexpected errors in the backend's Terminal window, without the question or the answer. In `pro` mode, Claude Code is told not to save the session on this computer either.
 
 ## 9. Frontend (React)
 - **Look:** calm, clean and editorial. Warm off-white background, Source Serif 4 for headings and Inter for text (free Google Fonts, bundled with the app), one muted earthy accent colour for buttons and links, generous white space, rounded cards with thin borders and no heavy shadows. It does not copy Anthropic's or Claude's logo, brand fonts or design.
@@ -113,7 +117,7 @@ The ID in the API addresses (section 7) is the oed_set_id.
 - **Export CSV:** the report on screen is the main output. A secondary button downloads the results table as CSV, one line per rule, field and row, with the columns in section 5, plus rule_name after rule_id.
 - **AI report**, written by the agent from the rule results (section 10). It is generated automatically after the checks finish, without the user asking. The screen shows the rule results straight away and the report when it is ready.
   - If the report fails, the screen shows "The report could not be generated" with the reason and a "Try again" button.
-- **Question box:** the user asks about the results; the agent answers.
+- **Question box:** the user asks about the results; the agent answers. Questions and answers are shown on the screen only. They are not stored, and they are gone when the page is reloaded or another file is chosen.
 - Under each report and answer, the name of the model that wrote it, in small grey text.
 - Nice to have: **download** the report.
 
@@ -131,7 +135,7 @@ The ID in the API addresses (section 7) is the oed_set_id.
 - `api` mode is tested with fake API responses only. No real API calls are made until I switch it on.
 - The model name is set in `.env` as `AI_MODEL`. If it is not set, `claude-sonnet-5-5`.
 - The agent can use only its own read-only tools: no files, Terminal or web.
-- It works only through tools: code functions that read the results from the database and the rule definitions in section 3. For example:
+- It works only through tools: code functions that read the results (the check_results table) and the rule definitions in section 3. For example:
   - summary per rule (result and counts)
   - failures by field
   - failed rows for a rule
@@ -142,11 +146,11 @@ The ID in the API addresses (section 7) is the oed_set_id.
 - It never calculates a figure. Every number comes from a tool result.
 - If the results can't answer a question, it says so in fixed wording: "This cannot be determined from the check results."
 - It does not fix or guess values.
-- Every tool call, its inputs and outputs are saved in the agent_log table.
-- The model that wrote each report and answer is saved there too. The name is taken from the response itself, not from `AI_MODEL`. In mock mode it is `mock`.
-- Code checks every report and answer: each number written in digits must appear in a tool result or in the question. If one does not, the screen shows a warning naming it.
+- For a report, every tool call, its inputs and outputs are saved with it in the agent_report table. For a question they are not saved: they are used to check the answer and then dropped.
+- The model that wrote each report is saved with it. The model that wrote an answer is shown with the answer and not saved. The name is taken from the response itself, not from `AI_MODEL`. In mock mode it is `mock`.
+- Code checks every report and answer: each number written in digits must appear in a tool result or in the question. If one does not, the screen shows a warning naming it. For a report, the check is made when the report is read, from the tool calls saved with it. For an answer, it is made when the answer is written, from that answer's own tool results, and the warning is sent back with the answer.
 - Code adds the rule name after any rule ID the agent gives without it.
-- If a question cannot be answered because the agent fails (for example, the usage limit is reached), the screen says why and keeps the question.
+- If a question cannot be answered because the agent fails (for example, the usage limit is reached), the screen says why and keeps the question in the box. Nothing is stored.
 
 ## 11. Integrations
 - **ods-tools:** OED field definitions and code lists.
@@ -164,7 +168,7 @@ Not in this version:
 | Step | Build | Done when |
 |---|---|---|
 | 1 | Checks and the results table | The clean file has no failures; every planted error in answer_key.md is reported with the right rule ID, count and rows |
-| 2 | Database and backend API | Results are saved and returned by every endpoint; API tests pass |
+| 2 | Database and backend API | Submissions, files and results are saved (in oed_set, oed_file and check_results) and returned by every endpoint; API tests pass |
 | 3 | Frontend | The rule results and affected rows show for every test file, including Not run |
 | 4 | AI agent | For a fixed set of questions about the test files, every number in the answer matches a tool result and the right rule IDs are cited |
 | 5 | Demo | A 2-minute demo video and screenshots are in the README |
@@ -196,6 +200,6 @@ All tests pass at every step.
   3. PolNumber is present: Account
   4. LocNumber is present: Location
   5. None of these: unknown
-- A file that cannot be read has no column names, so its type is unknown.
+- A file that cannot be read has no column names, so when the rule is on its type is unknown.
 - The setting FILE_TYPE_DETECTION (in .env) switches the rule on. It is off by default. While it is off, every file is stored as Location. While it is on, the stored type is whatever the rule returns, including unknown, and no file is rejected because of it.
 - Checked against the OED 5.0.0 specification in ods-tools: ReinsType is only in ReinsInfo, and ReinsNumber is required in both ReinsInfo and ReinsScope. PolNumber and LocNumber are also (conditionally required) columns of ReinsScope. The order above handles any ReinsScope file that has its required ReinsNumber column. One that lacks it would be read as Account or Location. The rule is kept as specified.

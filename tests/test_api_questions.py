@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from exposure_check import agent
-from exposure_check.db import AgentLog
+from exposure_check.db import AgentReport
 
 QUESTION = "Which fields have the most errors?"
 
@@ -19,34 +19,47 @@ def test_returns_an_answer_clearly_marked_as_mock(client):
     assert response.json()["answer"].startswith("MOCK ANSWER.")
 
 
-def test_question_and_answer_are_logged(app, client):
+def everything_saved(app) -> str:
+    """Every row of every table, as one piece of text."""
+    connection = app.state.engine.raw_connection()
+    try:
+        return "\n".join(connection.iterdump())
+    finally:
+        connection.close()
+
+
+def test_a_question_and_its_answer_are_not_stored(app, client):
     upload_id = upload_sample(client, "loc_row_errors.csv")
-    url = f"/uploads/{upload_id}/questions"
-    answer = client.post(url, json={"question": QUESTION}).json()["answer"]
+    before = everything_saved(app)
+    answer = client.post(f"/uploads/{upload_id}/questions", json={"question": QUESTION}).json()
+    after = everything_saved(app)
+    assert after == before  # not a single row added or changed
+    assert QUESTION not in after
+    assert answer["answer"] not in after
     with Session(app.state.engine) as session:
-        [entry] = session.scalars(select(AgentLog).where(AgentLog.kind == "question")).all()
-        assert (entry.oed_set_id, entry.kind) == (upload_id, "question")
-        assert (entry.question, entry.answer) == (QUESTION, answer)
-        assert entry.created_at
-        assert [c["tool"] for c in entry.tool_calls] == ["get_failures_by_field"]
+        assert len(session.scalars(select(AgentReport)).all()) == 1  # the report only
 
 
-def test_a_failed_question_says_why_and_is_logged(app, client, monkeypatch):
+def test_a_failed_question_says_why_and_stores_nothing(app, client, monkeypatch):
     def fail(toolbox, question, settings):
         raise agent.AgentError("The usage limit is reached.")
 
     monkeypatch.setattr(agent, "answer_question", fail)
     upload_id = upload_sample(client, "loc_row_errors.csv")
+    before = everything_saved(app)
     response = client.post(f"/uploads/{upload_id}/questions", json={"question": QUESTION})
     assert response.status_code == 503
     assert response.json()["detail"] == (
         "The question could not be answered. The usage limit is reached."
     )
-    with Session(app.state.engine) as session:
-        entry = session.scalars(
-            select(AgentLog).where(AgentLog.kind == "question_failed")
-        ).one()
-        assert (entry.question, entry.answer) == (QUESTION, "The usage limit is reached.")
+    assert everything_saved(app) == before
+
+
+def test_no_warning_when_every_number_comes_from_the_answers_own_tool_results(client):
+    upload_id = upload_sample(client, "loc_row_errors.csv")
+    answer = client.post(f"/uploads/{upload_id}/questions", json={"question": QUESTION}).json()
+    assert any(ch.isdigit() for ch in answer["answer"])
+    assert answer["unverified_numbers"] == []
 
 
 def test_warns_about_a_number_no_tool_returned(client, monkeypatch):

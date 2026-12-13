@@ -79,6 +79,7 @@ def test_claude_gets_only_our_tools(toolbox, monkeypatch):
         "mcp__checks__get_rule_definition",
     ]
     assert options.system_prompt == SYSTEM
+    assert options.extra_args == {"no-session-persistence": None}  # no session saved to disk
     assert options.model == "claude-sonnet-5-5"
 
 
