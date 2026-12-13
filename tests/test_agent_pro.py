@@ -14,6 +14,7 @@ from exposure_check.agent import (
     pro,
     write_report,
 )
+from exposure_check.agent import format_problems, unverified_numbers
 from exposure_check.agent.prompts import REPORT_REQUEST, SYSTEM
 
 
@@ -27,6 +28,19 @@ def result(text, is_error=False):
         session_id="fake",
         result=text,
     )
+
+
+# What a fake Claude sends back for loc_row_errors.csv: its insights for the five top issues.
+INSIGHTS = "\n".join(
+    line
+    for n in range(1, 6)
+    for line in (
+        f"Issue {n}",
+        f"Possible root cause: Insight {n}a.",
+        f"Possible impact: Insight {n}b.",
+        f"Next: Insight {n}c.",
+    )
+)
 
 
 @pytest.fixture
@@ -50,9 +64,36 @@ def fake_claude(monkeypatch, *messages, raises=None):
     return asked
 
 
-def test_returns_claudes_reply_with_rule_names_added(toolbox, monkeypatch):
-    fake_claude(monkeypatch, result("SF04 failed."))
-    assert write_report(toolbox, load_settings()).text == "SF04 Wrong data type failed."
+def test_the_report_is_built_by_code_with_claudes_insights_added(toolbox, monkeypatch):
+    fake_claude(monkeypatch, result(INSIGHTS))
+    text = write_report(toolbox, load_settings()).text
+    assert text.startswith("Top issues\n1. SF04 Wrong data type (Error)\n   What: 4 values in 4 rows")
+    assert "Possible root cause: The values were exported with formatting, or typed by hand. AI insight: Insight 1a." in text
+    assert "   Next: Ask the sender to supply the missing values from their source system. AI insight: Insight 3c." in text
+    assert text.endswith("(blocked by SF04 Wrong data type).")
+    assert "MOCK" not in text
+    assert format_problems(text, toolbox.calls) == []
+    assert unverified_numbers(text, toolbox.calls) == []
+
+
+def test_an_insight_claude_leaves_out_is_marked_and_reported(toolbox, monkeypatch):
+    fake_claude(monkeypatch, result("Issue 1\nPossible root cause: Only this.\nNext: None"))
+    text = write_report(toolbox, load_settings()).text
+    assert "AI insight: Only this." in text
+    assert "AI insight: None." in text  # Claude wrote None
+    assert "AI insight: (missing)" in text
+    assert "Issue 1 has no AI insight under 'Possible impact'." in format_problems(text, toolbox.calls)
+
+
+def test_a_number_in_an_insight_that_no_tool_returned_is_flagged(toolbox, monkeypatch):
+    fake_claude(monkeypatch, result("Issue 1\nPossible impact: About 4321987 pounds."))
+    text = write_report(toolbox, load_settings()).text
+    assert unverified_numbers(text, toolbox.calls) == ["4321987"]
+
+
+def test_rule_names_are_added_to_ids_in_an_insight(toolbox, monkeypatch):
+    fake_claude(monkeypatch, result("Issue 1\nNext: Fix SF05 first."))
+    assert "Fix SF05 Outside OED valid range first." in write_report(toolbox, load_settings()).text
 
 
 def test_sends_the_report_request_or_the_question(toolbox, monkeypatch):
@@ -136,11 +177,13 @@ def test_missing_claude_code_is_explained(toolbox, monkeypatch):
 def test_works_from_inside_the_web_server(client, monkeypatch):
     """The backend calls the agent from a worker thread; the fake checks that path."""
     monkeypatch.setenv("AI_MODE", "pro")
-    fake_claude(monkeypatch, result("SF04 failed."))
+    fake_claude(monkeypatch, result(INSIGHTS))
     upload = client.post("/oed-sets", data={"sample": "loc_row_errors.csv"}).json()
     report = client.get(f"/oed-sets/{upload['oed_set_id']}/report").json()
     assert (report["status"], report["mode"]) == ("ready", "pro")
-    assert report["report"] == "SF04 Wrong data type failed."
+    assert "AI insight: Insight 1a." in report["report"]
+    assert report["format_problems"] == []
+    assert report["unverified_numbers"] == []
 
 
 def test_model_is_the_one_named_in_claudes_message(toolbox, monkeypatch):

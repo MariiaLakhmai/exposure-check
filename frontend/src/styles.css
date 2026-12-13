@@ -201,6 +201,8 @@ th { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
   border-radius: 8px;
   font-size: 0.9rem;
 }
+.number-warning p, .number-warning ul { margin: 0; }
+.number-warning ul { padding-left: 1.2rem; }
 .answers .number-warning { margin: 0.4rem 0; }
 
 .model-name, .answers .model-name { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.8rem; }

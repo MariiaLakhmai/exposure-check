@@ -174,6 +174,10 @@ def report_rows(report: "Report") -> list[list[str]]:
             numbers = ", ".join(report.unverified_numbers)
             message = f"Numbers in the report that are not in the check results: {numbers}"
             rows.append(["Warning", message])
+        rows += [
+            ["Warning", f"This report does not follow the required format: {problem}"]
+            for problem in report.format_problems
+        ]
     return [[label, guard_report_line(text)] for label, text in rows]
 
 
@@ -262,6 +266,7 @@ class Report(BaseModel):
     reason: str = ""  # only when failed
     model: str = ""  # the model that wrote the report, if known
     unverified_numbers: list[str] = []  # numbers in the report that no tool returned
+    format_problems: list[str] = []  # what is wrong with the report's format (section 10)
 
 
 def latest_report(session: Session, oed_set_id: int) -> Report:
@@ -281,6 +286,7 @@ def latest_report(session: Session, oed_set_id: int) -> Report:
         report=entry.report,
         model=entry.model or "",
         unverified_numbers=agent.unverified_numbers(entry.report, entry.tool_calls),
+        format_problems=agent.format_problems(entry.report, entry.tool_calls),
     )
 
 
