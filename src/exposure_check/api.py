@@ -8,7 +8,7 @@ import hashlib
 import io
 import logging
 from collections.abc import Iterator
-from dataclasses import asdict, fields
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -29,7 +29,7 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from . import agent
-from .db import AgentLog, OedSet, load_results, open_database, save_upload
+from .db import AgentReport, OedSet, load_results, open_database, save_upload
 from .file_type import file_type_of
 from .engine import run_checks
 from .reader import read_csv
@@ -160,14 +160,19 @@ def download_results(upload: ExistingUpload, session: Database) -> Response:
 UNEXPECTED = "Unexpected error. The details are in the backend's Terminal window."
 
 
-def run_agent(engine: Engine, upload_id: int, question: str = "") -> tuple[bool, str]:
-    """Get the report or an answer from the agent, and log it with every tool call.
+@dataclass
+class AgentRun:
+    worked: bool
+    text: str  # the reply, or the reason it failed
+    model: str | None  # only a reply names its model
+    tool_calls: list[dict]
 
-    Returns whether it worked, and the text: the reply, or the reason it failed.
-    """
+
+def run_agent(engine: Engine, upload_id: int, question: str = "") -> AgentRun:
+    """Get the report (no question) or an answer from the agent. Saves nothing."""
     kind = "question" if question else "report"
-    model = None  # only a reply names its model
     toolbox = agent.ToolBox(engine, upload_id)
+    model = None
     try:
         settings = agent.load_settings()
         if question:
@@ -180,23 +185,24 @@ def run_agent(engine: Engine, upload_id: int, question: str = "") -> tuple[bool,
     except Exception:
         logger.exception("The %s for upload %s failed", kind, upload_id)
         worked, text = False, UNEXPECTED
-    with Session(engine) as session:
-        session.add(
-            AgentLog(
-                oed_set_id=upload_id,
-                kind=kind if worked else f"{kind}_failed",
-                question=question,
-                tool_calls=toolbox.calls,
-                answer=text,
-                model=model,
-            )
-        )
-        session.commit()
-    return worked, text
+    return AgentRun(worked, text, model, toolbox.calls)
 
 
 def write_report(engine: Engine, upload_id: int) -> None:
-    run_agent(engine, upload_id)
+    """Write the report and save the attempt, with its tool calls. Questions are never saved."""
+    run = run_agent(engine, upload_id)
+    with Session(engine) as session:
+        session.add(
+            AgentReport(
+                oed_set_id=upload_id,
+                status="ready" if run.worked else "failed",
+                report=run.text if run.worked else "",
+                failure_reason="" if run.worked else run.text,
+                tool_calls=run.tool_calls,
+                model=run.model,
+            )
+        )
+        session.commit()
 
 
 class Report(BaseModel):
@@ -211,23 +217,20 @@ class Report(BaseModel):
 def latest_report(session: Session, upload_id: int) -> Report:
     mode = agent.load_settings().mode
     entry = session.scalars(
-        select(AgentLog)
-        .where(
-            AgentLog.oed_set_id == upload_id,
-            AgentLog.kind.in_(["report", "report_failed"]),
-        )
-        .order_by(AgentLog.agent_log_id.desc())
+        select(AgentReport)
+        .where(AgentReport.oed_set_id == upload_id)
+        .order_by(AgentReport.agent_report_id.desc())
     ).first()
     if not entry:
         return Report(status="pending", mode=mode)
-    if entry.kind == "report_failed":
-        return Report(status="failed", mode=mode, reason=entry.answer)
+    if entry.status == "failed":
+        return Report(status="failed", mode=mode, reason=entry.failure_reason)
     return Report(
         status="ready",
         mode=mode,
-        report=entry.answer,
+        report=entry.report,
         model=entry.model or "",
-        unverified_numbers=agent.unverified_numbers(entry.answer, entry.tool_calls),
+        unverified_numbers=agent.unverified_numbers(entry.report, entry.tool_calls),
     )
 
 
@@ -258,21 +261,15 @@ class Answer(BaseModel):
 
 
 @router.post("/uploads/{upload_id}/questions")
-def ask_question(
-    request: Request, body: Question, upload: ExistingUpload, session: Database
-) -> Answer:
-    """Ask the agent a question about this upload's results."""
-    worked, text = run_agent(request.app.state.engine, upload.oed_set_id, body.question)
-    if not worked:
-        raise HTTPException(503, f"The question could not be answered. {text}")
-    entry = session.scalars(
-        select(AgentLog)
-        .where(AgentLog.oed_set_id == upload.oed_set_id, AgentLog.kind == "question")
-        .order_by(AgentLog.agent_log_id.desc())
-    ).first()
+def ask_question(request: Request, body: Question, upload: ExistingUpload) -> Answer:
+    """Ask the agent a question about this upload's results. The question and answer are not stored."""
+    run = run_agent(request.app.state.engine, upload.oed_set_id, body.question)
+    if not run.worked:
+        raise HTTPException(503, f"The question could not be answered. {run.text}")
+    # Nothing is saved: the number check uses this answer's own tool results, then they go.
     return Answer(
         mode=agent.load_settings().mode,
-        answer=text,
-        model=entry.model or "",
-        unverified_numbers=agent.unverified_numbers(text, entry.tool_calls, body.question),
+        answer=run.text,
+        model=run.model or "",
+        unverified_numbers=agent.unverified_numbers(run.text, run.tool_calls, body.question),
     )

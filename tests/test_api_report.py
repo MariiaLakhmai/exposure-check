@@ -6,19 +6,19 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from exposure_check import agent
-from exposure_check.db import AgentLog, save_upload
+from exposure_check.db import AgentReport, save_upload
 
 
-def log(app):
+def saved_reports(app):
     with Session(app.state.engine) as session:
-        return session.scalars(select(AgentLog)).all()
+        return session.scalars(select(AgentReport)).all()
 
 
 @pytest.mark.parametrize("file_name", ALL_FILES)
 def test_report_is_written_without_being_asked_for(app, client, file_name):
     upload_id = upload_sample(client, file_name)
-    [entry] = log(app)
-    assert (entry.oed_set_id, entry.kind, entry.question) == (upload_id, "report", "")
+    [entry] = saved_reports(app)
+    assert (entry.oed_set_id, entry.status, entry.failure_reason) == (upload_id, "ready", "")
     assert [c["tool"] for c in entry.tool_calls] == ["get_summary", "get_failures_by_field"]
     assert all(c["output"] for c in entry.tool_calls)
     assert entry.created_at
@@ -31,14 +31,14 @@ def test_returns_the_report_clearly_marked_as_mock(app, client):
     assert response.json()["status"] == "ready"
     assert response.json()["mode"] == "mock"
     assert response.json()["report"].startswith("MOCK REPORT.")
-    assert response.json()["report"] == log(app)[0].answer
+    assert response.json()["report"] == saved_reports(app)[0].report
 
 
 def test_reading_the_report_does_not_write_another(app, client):
     upload_id = upload_sample(client, "loc_row_errors.csv")
     client.get(f"/uploads/{upload_id}/report")
     client.get(f"/uploads/{upload_id}/report")
-    assert len(log(app)) == 1
+    assert len(saved_reports(app)) == 1
 
 
 def test_says_when_the_report_is_not_ready_yet(app, client):
@@ -75,8 +75,12 @@ def test_failed_report_gives_the_reason(app, client, monkeypatch):
         "model": "",
         "unverified_numbers": [],
     }
-    [entry] = log(app)
-    assert (entry.kind, entry.answer) == ("report_failed", "The usage limit is reached.")
+    [entry] = saved_reports(app)
+    assert (entry.status, entry.report, entry.failure_reason) == (
+        "failed",
+        "",
+        "The usage limit is reached.",
+    )
 
 
 def test_unexpected_error_fails_the_report_without_showing_internals(client, monkeypatch):
@@ -116,7 +120,7 @@ def test_trying_again_can_fail_again_with_a_new_reason(client, monkeypatch):
 def test_cannot_try_again_when_the_report_has_not_failed(app, client):
     upload_id = upload_sample(client, "loc_row_errors.csv")
     assert client.post(f"/uploads/{upload_id}/report").status_code == 409
-    assert len(log(app)) == 1
+    assert len(saved_reports(app)) == 1
 
 
 @pytest.mark.parametrize("method", ["get", "post"])
