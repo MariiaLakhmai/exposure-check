@@ -8,6 +8,7 @@ from helpers import ALL_FILES, rule_names, run_file, upload_sample
 from sqlalchemy.orm import Session
 
 from exposure_check import agent
+from exposure_check.api import guard_cell
 from exposure_check.db import save_upload
 
 COLUMNS = [
@@ -68,9 +69,13 @@ def test_each_paragraph_or_bullet_of_the_report_is_one_row(client):
     text = client.get(f"/oed-sets/{upload_id}/report").json()["report"]
     report, _ = split(client.get(f"/oed-sets/{upload_id}/check-results.csv"))
     lines = [row[1] for row in report if row[0] == "Report"]
-    # Blank lines are dropped; a line that Excel could read as a formula gets a ' in front.
-    assert [line.removeprefix("'") for line in lines] == [t for t in text.splitlines() if t.strip()]
-    assert len(lines) > 5
+    # Blank lines are dropped, and a "- " bullet is written as "• ", in the CSV only.
+    expected = [
+        "• " + t[2:] if t.startswith("- ") else t for t in text.splitlines() if t.strip()
+    ]
+    assert lines == expected
+    assert any(line.startswith("• ") for line in lines)
+    assert "\n- " in text  # the stored report is not changed
 
 
 def test_a_blank_row_separates_the_report_from_the_check_results(client):
@@ -133,8 +138,87 @@ def test_a_failure_reason_and_model_name_are_made_safe_too(client, monkeypatch):
 
 def test_no_report_cell_can_be_read_as_a_formula(client):
     report, _ = split(download(client, "loc_row_errors.csv"))
-    assert any(row[1].startswith("'-") for row in report)  # the mock report has bullets
     assert not any(row[1].startswith(("=", "+", "-", "@")) for row in report)
+
+
+def test_only_a_dash_and_space_bullet_becomes_a_dot_bullet(client, monkeypatch):
+    text = "- A bullet\n-5 problems\n--odd\n  - indented"
+    monkeypatch.setattr(agent, "write_report", lambda *_: agent.Reply(text, "mock"))
+    report, _ = split(download(client, "loc_row_errors.csv"))
+    assert [row[1] for row in report if row[0] == "Report"] == [
+        "• A bullet",
+        "'-5 problems",  # not a bullet: guarded like any other formula-like start
+        "'--odd",
+        "  - indented",
+    ]
+
+
+# Text from the uploaded file
+FORMULA = '=HYPERLINK("http://example.com","click")'
+UPLOAD = (
+    "LocNumber,CountryCode,BuildingTIV,=cmd\n"
+    f'L1,US,"{FORMULA.replace(chr(34), chr(34) * 2)}",x\n'
+    "L2,US,-5,y\n"
+    "L3,US,+7,z\n"
+).encode()
+
+
+def uploaded(client, name="=evil.csv"):
+    response = client.post("/oed-sets", files={"file": (name, UPLOAD)})
+    oed_set_id = response.json()["oed_set_id"]
+    _, table = split(client.get(f"/oed-sets/{oed_set_id}/check-results.csv"))
+    header, *rows = table
+    return [dict(zip(header, row, strict=True)) for row in rows]
+
+
+def test_a_formula_in_the_file_is_made_into_text_in_every_column(client):
+    rows = uploaded(client)
+    values = {r["value"] for r in rows}
+    assert "'" + FORMULA in values
+    assert FORMULA not in values
+    assert {r["field"] for r in rows} >= {"'=cmd"}  # a column name from the file
+    assert {r["file"] for r in rows} == {"'=evil.csv"}  # the file name
+    assert any("'" + FORMULA in r["message"] for r in rows)  # the example inside a message
+
+
+def test_a_negative_number_is_left_as_it_is(client):
+    rows = uploaded(client)
+    values = {r["value"] for r in rows}
+    assert "-5" in values
+    assert "'-5" not in values
+
+
+@pytest.mark.parametrize(
+    ("text", "guarded"),
+    [
+        ("=1+1", "'=1+1"),
+        ("+1+1", "'+1+1"),
+        ("-1+1", "'-1+1"),
+        ("@SUM(A1)", "'@SUM(A1)"),
+        ("\tx", "'\tx"),
+        ("\rx", "'\rx"),
+        ("-5", "-5"),
+        ("-5.25", "-5.25"),
+        ("+7", "+7"),
+        ("-.5", "-.5"),
+        ("-1e5", "-1e5"),
+        ("-", "'-"),
+        ("-5 apples", "'-5 apples"),
+        ("£260000", "£260000"),
+        ("BuildingTIV", "BuildingTIV"),
+        ("", ""),
+    ],
+)
+def test_guard_cell(text, guarded):
+    assert guard_cell(text) == guarded
+
+
+@pytest.mark.parametrize("file_name", ALL_FILES)
+def test_no_cell_in_the_check_results_can_be_read_as_a_formula(client, file_name):
+    _, table = split(download(client, file_name))
+    for row in table[1:]:
+        for cell in row:
+            assert guard_cell(cell) == cell  # nothing is left that still needs a 
 
 
 def test_downloads_as_a_file_that_excel_reads_correctly(client):

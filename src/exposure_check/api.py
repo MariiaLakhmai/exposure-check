@@ -7,6 +7,7 @@ import csv
 import hashlib
 import io
 import logging
+import re
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
@@ -139,11 +140,23 @@ def affected_rows(rule_id: str, oed_set: ExistingOedSet, session: Database) -> l
 
 # Excel reads a cell that starts with one of these as a formula.
 FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
+PLAIN_NUMBER = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?")
 
 
-def safe_for_excel(text: str) -> str:
-    """Put a ' in front of text that Excel could read as a formula, so it shows as text."""
+def guard_report_line(text: str) -> str:
+    """Report text for the CSV. A leading '- ' bullet is written as '• '. Any other text
+    that Excel could read as a formula gets a ' in front, so it shows as text."""
+    if text.startswith("- "):
+        return "• " + text[2:]
     return "'" + text if text.startswith(FORMULA_STARTS) else text
+
+
+def guard_cell(text: str) -> str:
+    """Text from the uploaded file for the CSV: a ' in front if Excel could read it as a
+    formula. A plain number such as -5 is left as it is."""
+    if text.startswith(FORMULA_STARTS) and not PLAIN_NUMBER.fullmatch(text):
+        return "'" + text
+    return text
 
 
 def report_rows(report: "Report") -> list[list[str]]:
@@ -159,8 +172,9 @@ def report_rows(report: "Report") -> list[list[str]]:
         rows += [["Report", line] for line in report.report.splitlines() if line.strip()]
         if report.unverified_numbers:
             numbers = ", ".join(report.unverified_numbers)
-            rows.append(["Warning", f"Numbers in the report that are not in the check results: {numbers}"])
-    return [[label, safe_for_excel(text)] for label, text in rows]
+            message = f"Numbers in the report that are not in the check results: {numbers}"
+            rows.append(["Warning", message])
+    return [[label, guard_report_line(text)] for label, text in rows]
 
 
 @router.get("/oed-sets/{oed_set_id}/check-results.csv", response_class=Response)
@@ -177,7 +191,10 @@ def download_results(oed_set: ExistingOedSet, session: Database) -> Response:
     writer = csv.DictWriter(out, fieldnames=columns)
     writer.writeheader()
     writer.writerows(
-        {**asdict(r), "rule_name": RULES[r.rule_id].defect}
+        {
+            column: guard_cell(value) if isinstance(value, str) else value
+            for column, value in {**asdict(r), "rule_name": RULES[r.rule_id].defect}.items()
+        }
         for r in load_results(session, oed_set.oed_set_id)
     )
     return Response(
