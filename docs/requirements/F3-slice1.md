@@ -80,6 +80,7 @@ The backend runs the checks, stores check results, calls the agent and serves th
 |---|---|
 | GET /samples | List the synthetic sample files |
 | POST /oed-sets | Upload a file or choose a sample; run the checks; return the oed_set_id |
+| GET /oed-sets | List the saved checks for the sidebar, newest first: each OED set with its upload time (UTC) and its files (file type, name, row count). Only sets whose latest report attempt is ready and with saved check results for at least one file are listed, and only those files. It reads what is saved: it runs no checks and does not call the agent |
 | GET /oed-sets/{oed_set_id}/check-results | Check results by rule: one line per rule with result, severity, counts and message |
 | GET /oed-sets/{oed_set_id}/check-results/{rule_id} | Affected rows for one rule |
 | GET /oed-sets/{oed_set_id}/check-results.csv | Download one CSV file: the AI report first, then a blank row, then the check results (section 5) |

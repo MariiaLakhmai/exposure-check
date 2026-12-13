@@ -26,11 +26,11 @@ from fastapi import (
     UploadFile,
 )
 from pydantic import BaseModel, Field
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from . import agent
-from .db import AgentReport, OedSet, load_results, open_database, save_upload
+from .db import AgentReport, OedSet, ResultLine, load_results, open_database, save_upload
 from .file_type import file_type_of
 from .engine import run_checks
 from .reader import read_csv
@@ -118,6 +118,51 @@ def create_oed_set(
     return OedSetCreated(
         oed_set_id=oed_set.oed_set_id, file_name=name, row_count=oed_set.files[0].row_count
     )
+
+
+class SavedFile(BaseModel):
+    oed_file_id: int
+    file_type: str
+    file_name: str
+    row_count: int | None  # empty when the file could not be read
+
+
+class SavedSet(BaseModel):
+    oed_set_id: int
+    uploaded_at: str  # UTC, e.g. 2026-01-31T09:30:00+00:00
+    files: list[SavedFile]
+
+
+@router.get("/oed-sets")
+def list_oed_sets(session: Database) -> list[SavedSet]:
+    """The OED sets for the saved checks list, newest first. It only reads what is saved.
+
+    A set is listed when its latest report attempt is ready and at least one of its files has
+    saved check results. Only those files are listed. Nothing is run and the agent is not called.
+    """
+    latest_attempt = select(func.max(AgentReport.agent_report_id)).group_by(AgentReport.oed_set_id)
+    ready_sets = session.scalars(
+        select(OedSet)
+        .join(AgentReport, AgentReport.oed_set_id == OedSet.oed_set_id)
+        .where(AgentReport.agent_report_id.in_(latest_attempt), AgentReport.status == "ready")
+        .order_by(OedSet.uploaded_at.desc(), OedSet.oed_set_id.desc())
+    ).all()
+    with_results = set(session.scalars(select(ResultLine.oed_file_id).distinct()))
+    saved = []
+    for oed_set in ready_sets:
+        files = [
+            SavedFile(
+                oed_file_id=f.oed_file_id,
+                file_type=f.file_type,
+                file_name=f.file_name,
+                row_count=f.row_count,
+            )
+            for f in oed_set.files
+            if f.oed_file_id in with_results
+        ]
+        if files:
+            saved.append(SavedSet(oed_set_id=oed_set.oed_set_id, uploaded_at=oed_set.uploaded_at, files=files))
+    return saved
 
 
 @router.get("/oed-sets/{oed_set_id}/check-results")
