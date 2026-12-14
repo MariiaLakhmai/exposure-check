@@ -94,30 +94,25 @@ Accessed through SQLAlchemy, so it can be switched to PostgreSQL by changing one
 | check_results | check_result_id, oed_file_id, and the check results (section 5) |
 | agent_report | agent_report_id, oed_set_id, status (ready or failed), report, failure_reason, tool_calls (each with inputs and outputs), model, time |
 
-## 9. Frontend (React)
-- **Layout:** the file picker at the top, then the warning banner (if any), then the check results and affected rows on the left, with the AI report and question box on the right. On narrow screens they are stacked.
-- **File upload and samples:** upload an OED Location CSV or pick a synthetic sample file. The checks run straight away.
-- **Warning banner:** shown when a Blocking rule fails. It says some checks could not run, and gives each such rule's ID, name and message.
-- **Check results:** one line per rule with its result, severity, counts (Failed, Not run, Not applicable, Passed) and message. The overall result is Failed if any field failed, otherwise Not run if any was skipped, otherwise Passed. Each rule shows its name next to its ID, e.g. "SF04 Wrong data type", and has an info icon with a short plain-English description.
-- **Affected rows:** click a rule to see its rule ID and name, row, field, value and message.
-- **AI report:** written from the check results (section 10), automatically after the checks finish. A warning under it lists any numbers that are not in the check results and any format problems. If it fails, the screen shows "The report could not be generated", the reason and a "Try again" button.
-- **How the report is shown:** the screen reads the report text from section 10 and lays it out for scanning. It changes only how the report looks, not its headings, order, checks or the CSV.
-  - The three parts have headings: Top issues, Patterns and Verdict.
-  - Each top issue is a card with the rule ID and name as its title and a severity badge: Blocking (red fill), Error (red outline) or Warning (amber fill). The badge always has its text.
-  - The labels What, Possible root cause, Possible impact and Next are bold.
-  - The AI insight is in its own tinted box under the fixed wording, with its label ("AI insight", or "AI insight (mock)" in mock mode).
-  - The Verdict shows the question "Can this file be used for modelling?" and then the answer, Yes, Not yet or No, highlighted by outcome (green, amber, red) with the words as well as the colour. The other verdict lines follow it. The question is the only wording the screen adds to the report.
-  - Field names, row numbers and example values in the lines written by code are lightly highlighted. The AI's insight text is not highlighted.
-  - Everything is drawn as plain text. Text from the AI or from the file is never rendered as HTML.
-  - If the report has format problems, or its text does not match the format exactly, the screen shows it as plain text with the warning.
-- **Checks & Reports History sidebar:** closed by default. A ☰ button next to the title opens it. The button has the accessible label "Open Checks & Reports History", says whether the panel is open, and works with Tab, Enter and Space. The panel slides over the page with a dimmed backdrop and has the heading "Checks & Reports History". It closes with its Close button, with the Esc key or by clicking the backdrop. While it is open, focus stays inside it, and when it closes, focus goes back to the ☰ button.
-  - It lists the OED sets from GET /oed-sets (section 7), newest first, fetched each time it opens. Each shows the upload date and time as saved, in UTC (for example "13 Dec 2026, 22:36 UTC"), and a button for each of its files with the file type, the file name and the row count ("row count unknown: the file could not be read" if it is empty). Today a set has one file. The list is built so that a set can hold more files later. The set now on screen is marked.
-  - A set is listed only when its report is ready and it has saved check results. A set whose report is pending or failed is not listed, but the current upload still shows its status and "Try again" on the main screen (see AI report).
-  - Choosing a file closes the panel and shows that set's saved check results and its report in the usual places, with the line "Showing the history entry from <date and time>. It was not run again." Nothing is run again, no upload is made and the agent is not called. The Export CSV button stays, because it only reads saved data. The question box is not shown for a saved check, and past questions and answers are not shown (they are not stored). Uploading a new file replaces what is shown.
-  - If the history is empty, the panel says "Nothing in the history yet." There is no delete and no search.
-- **Question box:** the user asks about the results and the agent answers. Questions and answers are shown on screen only and are gone when the page is reloaded or another file is chosen.
-- **CSV export:** a secondary button downloads one file, check_results_{oed_set_id}.csv. It starts with the AI report, one row per paragraph or bullet, each with a label in the first column: the status (ready, pending or failed), the model that wrote it, the report lines, and any warnings (numbers that no tool returned, format problems). A pending report says it is not ready yet, and a failed one gives its reason. Then comes a blank row, then the check results, one line per rule, field and row, with the columns in section 5 and rule_name after rule_id. The CSV is made safe for Excel (section 7): bullets are written as "•" and text that Excel could read as a formula gets a ' in front.
-- **Accessibility:** status colours always come with the text label (Failed, Warning, Not run, Passed), and text meets WCAG AA contrast.
+## 9. Frontend Elements
+- **File picker** for sample files.
+- **File upload button.**
+- **Check results:** one line per rule in the specified format (see the [check results format](#5-check-results-code) above).
+- **Expand/Collapse** to view the identified issue details per rule.
+- **AI report** ([format](#report-format)). It has three parts: Top issues, Patterns and Verdict.
+  - **Top issues:** up to 5 failed rules, most serious first: Blocking, then Error, then Warning. Within a severity, the rule affecting the most rows comes first, then the order the rules run. Each issue has:
+    - **What:** rule ID and name, the fields and rows affected, and an example value.
+    - **Possible root cause:** fixed wording per rule, plus AI insights.
+    - **Possible impact:** fixed wording per rule, plus AI insights.
+    - **Next:** fixed recommendations per rule, plus AI insights.
+  - **Patterns:** rows that fail more than one rule, fields that fail more than one rule, and a rule that fails in 3 or more different fields. "None" if there are none.
+  - **Verdict:** whether the file can be used for modelling: "Yes.", "Not yet." or "No." (see the [verdict rules](#verdict-rule) below).
+- **Checks & Reports History sidebar:** closed by default. A ☰ button next to the title opens it.
+  - Lists previously run checks and reports.
+  - Selecting a run shows its checks and report details.
+- **Question box:** the user asks about the results and the agent answers.
+- **CSV export:** the checks and reports shown on the screen.
+- **Accessibility:** status colours always come with a text label (Failed, Warning, Not run, Passed). Text meets WCAG AA contrast.
 
 ## 10. AI agent
 - Uses Claude only. One setting in `.env`, `AI_MODE`, decides how the agent reaches Claude:
