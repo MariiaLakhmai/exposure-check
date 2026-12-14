@@ -130,27 +130,12 @@ Accessed through SQLAlchemy, so it can be switched to PostgreSQL by changing one
 
 - The tools are defined once and used by both `pro` and `api`.
 - `ANTHROPIC_API_KEY` must not be set in `pro` mode, or the SDK would bill the API instead.
-- `api` mode is tested with fake API responses only. No real API calls are made until I switch it on.
-- The model name is set in `.env` as `AI_MODEL`. If it is not set, `claude-sonnet-5-5`.
 - The agent can use only its own read-only tools: no files, Terminal or web.
-- It works only through tools: code functions that read the check results (the check_results table) and the rule definitions in section 3. For example:
-  - summary per rule (result and counts)
-  - failures by field
-  - failed rows for a rule
-  - a rule's definition (business rule, depends on, message)
-  - top issues: the failed rules, most serious first, up to 5, with the fields, rows and example values, and the fixed wording below
-  - patterns: facts found by code (see Report format)
-  - verdict: yes, not yet or no, the biggest blocker, and the checks not run
-- **Report:** three parts, Top issues, Patterns and Verdict, in the format below.
-- **Answers:** every answer gives the rule ID, the rule's output (what is wrong, in which rows, how many) and why, based on the rule's definition.
-- Whenever it mentions a rule, in the report or an answer, it gives the rule name with the ID, e.g. "SF04 Wrong data type".
-- It never calculates a figure. Every number comes from a tool result.
+- It works only through tools: code functions that read the check results (the check_results table) and the rule definitions in section 3.
+- Report: three parts, Top issues, Patterns and Verdict, in the format below.
+- Answers: every answer gives the rule ID, the rule's output (what is wrong, in which rows, how many) and why, based on the rule's definition.
+- It never calculates, fixes or guesses a value. Every number comes from a tool result.
 - If the check results can't answer a question, it says so in fixed wording: "This cannot be determined from the check results."
-- It does not fix or guess values.
-- For a report, every tool call, its inputs and outputs are saved with it in the agent_report table. For a question they are not saved: they are used to check the answer and then dropped.
-- The model that wrote each report is saved with it. The model that wrote an answer is shown with the answer and not saved. The name is taken from the response itself, not from `AI_MODEL`. In mock mode it is `mock`.
-- Code checks every report and answer: each number written in digits must appear in a tool result or in the question. If one does not, the screen shows a warning naming it. For a report, the check is made when the report is read, from the tool calls saved with it. For an answer, it is made when the answer is written, from that answer's own tool results, and the warning is sent back with the answer.
-- Code adds the rule name after any rule ID the agent gives without it.
 - If a question cannot be answered because the agent fails (for example, the usage limit is reached), the screen says why and keeps the question in the box. Nothing is stored.
 
 ### Report format
