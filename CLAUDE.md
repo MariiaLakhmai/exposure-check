@@ -3,7 +3,7 @@
 - Python 3.12, managed with uv. Use `uv add` and `uv run`.
 - Backend (FastAPI) and checks in src/exposure_check/. Frontend (React, Vite, TypeScript) in frontend/, managed with npm.
 - Database: SQLite through SQLAlchemy. The database file is not committed.
-- Requirements are in docs/requirements/. Build only what they say; ask if unclear.
+- Requirements in docs/requirements/ are an overview. For frontend detail, the existing code and browser tests are the reference: don't remove or change existing behaviour unless asked. Run `npm test` in frontend/ after frontend changes. For anything new, ask if unclear.
 - Never impute, guess or silently convert data values.
 - Checks are deterministic code. No AI calls unless the requirements say so.
 - Use synthetic data only.
