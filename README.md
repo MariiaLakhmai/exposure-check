@@ -10,7 +10,13 @@ A personal project, built on my own time with synthetic data, to show how I desi
 
 ## The problem
 
-Before a catastrophe model is run, someone has to trust the exposure file: the list of insured locations, values and building details. These files often arrive with problems: missing values, wrong codes, dates in the wrong format, extra columns. Basic validators tend to stop at the first error or return a long, flat list that someone then has to work through by hand.
+Catastrophe models estimate the losses that natural events, such as floods, storms and earthquakes, could cause. To do this, they need input data: exposure files that list insured locations, values and building details etc.
+
+The modelling results, which are generated from the exposure data, are used by (re)insurers to set prices, decide how much risk to take on and hold enough capital. If input files are wrong, the loss analysis results are wrong, and organisations make financial decisions based on an inaccurate risk analytics. So someone has to validate the data before the model is run and the decisions are made.
+
+Exposure files often arrive with missing values, wrong codes, dates in the wrong format and extra columns. Basic validators return a long, flat list of errors that someone then has to work through by hand, with no sense of which issues matter most or what to do about them. That is slow and errors can still reach the model, which means the loss estimates can't be trusted.
+
+This tool checks every row against fixed rules and reports every result, so users get a structured view of what is wrong, where, to what extent and why, with insights and next steps. It currently covers exposure files for natural perils. Other perils, such as terrorism and cyber, are planned.
 
 ## What it does
 
