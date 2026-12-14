@@ -28,10 +28,6 @@ Upload one OED Location CSV in a web app. Code checks it and shows what is wrong
 
 "Depends on": if that rule fails, this one is not run on those rows.
 
-### Limits in this version
-- SF07a: checks CountryCode, OccupancyCode and ConstructionCode only. AreaCode and peril fields come later.
-- FL05: no synonym list yet, so the message ends at 'was ignored.'
-- SF02: {affected outputs} reads 'calculations that need {field}'.
 
 ### File type rule (switched off)
 This is not one of the 10 checks and gives no result. It works out which OED file a file is, ready for later versions.
@@ -66,7 +62,6 @@ The checks return the check results, one row per rule, field and row, with these
 | value | £260000 |
 | message | The rule's message from section 3, filled in. For Not run: see section 14. |
 
-The checks write the check results to the check_results table in the database (section 8), with the ID of the file they checked. The file column repeats the file name saved in oed_file. The backend, frontend and agent all read it from there.
 
 ## 6. Architecture
 Runs on my computer only. It is not published online. It is shown through a demo video and screenshots in the README.
@@ -88,16 +83,9 @@ The backend runs the checks, stores check results, calls the agent and serves th
 | POST /oed-sets/{oed_set_id}/report | Try again after the report failed |
 | POST /oed-sets/{oed_set_id}/questions | Ask the agent a question. The question and the answer are not stored |
 
-The AI report is generated automatically after the checks finish, without the user asking. POST /oed-sets returns without waiting for the report. The report response also lists any numbers that no tool returned and any format problems (section 10).
-
-**CSV and Excel.** Excel reads a cell that starts with =, +, -, @, a tab or a carriage return as a formula, so the CSV guards against that. It changes the CSV only, never the stored data or the screen:
-- In the report lines, a leading "- " bullet is written as "• ". Any other line that starts with one of those characters gets a ' in front.
-- In the check results, any text cell that starts with one of those characters gets a ' in front. This covers every text that comes from the uploaded file: the file name, the field (a column name from the file), the value and the message (which can quote the file's values). Plain numbers such as -5 or +7 are left as they are.
-
-If the report cannot be generated (for example, the usage limit is reached), the API returns a "failed" status with the reason. The check results are not affected.
 
 ## 8. Database (SQLite)
-One file, no setup. Accessed through SQLAlchemy, so it can be switched to PostgreSQL by changing one setting.
+Accessed through SQLAlchemy, so it can be switched to PostgreSQL by changing one setting.
 
 | Table | Holds |
 |---|---|
@@ -234,24 +222,5 @@ Not in this version:
 | 2 | Database and backend API | Submissions, files and check results are saved (in oed_set, oed_file and check_results) and returned by every endpoint; API tests pass |
 | 3 | Frontend | The check results and affected rows show for every test file, including Not run |
 | 4 | AI agent | For a fixed set of questions about the test files, every number in the answer matches a tool result and the right rule IDs are cited. The report for every test file passes the format check |
-| 5 | Demo | A 2-minute demo video and screenshots are in the README |
 
 All tests pass at every step.
-
-## 14. Decisions
-
-### Which rules run
-- If FL02 fails (no rows), all later rules are Not run, including FL04, FL05 and SF01.
-- If FL04 fails (duplicate column), all later rules are Not run, including FL05.
-- If a value fails SF04, SF05 is Not run for that value only. Other numeric values in the same row are still range-checked.
-- An invalid date is reported by SF08 only, not by SF04 as well.
-- If a required column is missing, SF02 is Not run for that field and still runs on the other required fields.
-- SF02 treats the text NULL (any capitals) as blank. N/A, NA and other text are kept as real values and judged by the type and code checks.
-- Empty lines at the end of a file are ignored. An empty line between data rows is a malformed row (FL01).
-- Files must be UTF-8, with or without a byte order mark (Excel adds one). Any other encoding fails FL01.
-
-### Reporting
-- Row numbers are data rows: row 1 is the first row under the header. FL01 is the exception and reports line numbers in the file (the header is line 1).
-- The check results give a result per rule, field and row.
-- The Not run message is 'Not run on {n} values in {fields}: blocked by {rule} ({reason})', where {reason} is the blocking rule's defect name and fields are listed alphabetically. For example: 'Not run on 4 values in BuildingTIV, ContentsTIV, OtherTIV, YearBuilt: blocked by SF04 (Wrong data type)'. When the whole file is stopped (FL01, FL02, FL04) there are no values to count, so it is 'Not run: blocked by {rule} ({reason})'.
-- The check results on screen give one result per rule: Failed if any field failed, otherwise Not run if any was skipped, otherwise Passed.
