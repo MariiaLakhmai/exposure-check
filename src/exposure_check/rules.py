@@ -134,5 +134,20 @@ DESCRIPTIONS = {
     "and exists in the calendar.",
 }
 
+# One short sentence per rule, for the screen when the rule passed. {required} is the number
+# of required columns, counted from the OED spec.
+PASSED_TEXT = {
+    "FL01": "The file can be read",
+    "FL02": "The file has data",
+    "FL04": "No field appears in two columns",
+    "FL05": "Every column is an OED field",
+    "SF01": "All {required} required columns are in the file",
+    "SF02": "Every row has a value in all required fields",
+    "SF04": "Every value in a number field is a valid number",
+    "SF05": "Every number is within the OED range",
+    "SF07a": "Every country, occupancy and construction code is on the OED list",
+    "SF08": "Every date exists and is written as YYYY-MM-DD",
+}
+
 # If one of these fails, no later rule runs on the file.
 STOPS_THE_FILE = ("FL01", "FL02", "FL04")

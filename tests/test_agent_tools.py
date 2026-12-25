@@ -15,6 +15,12 @@ def call(toolbox, name, **arguments):
     return json.loads(toolbox.call(name, arguments))
 
 
+def test_the_summary_for_the_agent_has_none_of_the_fields_added_for_the_screen(tmp_path):
+    rules = call(toolbox_for(tmp_path, "loc_row_errors.csv"), "get_summary")["rules"]
+    for rule in rules:
+        assert set(rule) == {"rule_id", "rule_name", "result", "severity", "counts", "messages"}
+
+
 @pytest.mark.parametrize("file_name", ALL_FILES)
 def test_summary_matches_the_checks(tmp_path, file_name):
     summary = call(toolbox_for(tmp_path, file_name), "get_summary")
