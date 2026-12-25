@@ -1,6 +1,6 @@
 # Exposure Check
 
-A data-quality checker for insurance exposure files in the Open Exposure Data (OED) format, with an AI agent that writes the report and answers questions about the results.
+A data-quality checker for insurance exposure files in the Open Exposure Data (OED) format, with an AI workflow that adds insights to the report and an AI agent that answers questions about the results.
 
 A personal project, built on my own time with synthetic data, to show how I design and build AI agents that work alongside rule-based code.
 
@@ -22,14 +22,14 @@ This tool checks every row against fixed rules and reports every result, so user
 
 1. Process exposure files.
 2. Code checks the file as per business rules.
-3. AI summarises and builds the report with insights and recommended next steps.
+3. Code builds the report facts, patterns and verdict. AI adds insights to each top issue: possible root cause, possible impact and next step.
 4. The user asks questions about the results. The agent answers by calling the same code tools. Every answer gives the rule ID, the rule's output (what is wrong, in which rows, how many) and why, based on the rule's definition. If the results can't answer a question, it says so.
 
 ![Diagram: what it does](docs/requirements/F3_slice1_workflow.svg)
 
 ## Design principles
 
-- **Code calculates, agents analyse, users decide.** The AI agent understands what to look at, investigates findings and writes explanations. Every check and every figure comes from code.
+- **Code calculates, agents analyse, users decide.** AI adds insights to the report and answers questions. Every check and every figure comes from code.
 - **Diagnosis, not generation.** The tool never fills in, enriches or guesses a value. It reports what is wrong, why, how much and where.
 - **Refusal-first.** If a check could not run, or the results can't answer a question, the tool says so in fixed wording rather than giving a best guess.
 - **Reproducible.** The same file always gives the same results.
@@ -42,7 +42,7 @@ flowchart TB
     UI["Front end (React)"]
     subgraph BE["Backend (Python, FastAPI)"]
         RULES["Rules: find errors"]
-        AGENT["AI agent: explains errors"]
+        AGENT["AI: report insights (workflow), questions (agent)"]
     end
     DB[("SQLite")]
     SDK["Claude Agent SDK (default)"]
@@ -60,25 +60,25 @@ flowchart TB
 |---|---|---|
 | **Data** | What the user uploads, and what is kept | File intake, file hash, SQLite database (submissions, files, check results, agent reports) |
 | **Context** | What the system knows about the domain | Rule definitions, OED specification and code lists, report and answer formats |
-| **Execution** | Code that does the exact work | FastAPI backend, custom file reader, rules engine, tools the agent can call |
-| **Intelligence** | AI that investigates and explains | Agent that writes the report and answers questions |
+| **Execution** | Code that does the exact work | FastAPI backend, custom file reader, rules engine, report builder, tools the agent can call |
+| **Intelligence** | AI that investigates and explains | AI workflow step that adds insights to the report, and AI agent that answers questions |
 | **Interface** | How the user works with it | React frontend: upload, report, question box and export |
-| **Governance** (across all) | What is checked and kept | Output checks (every figure traced to a tool result, report format checked), the tool calls behind each report are saved, questions and answers are not stored, no secrets in the code |
+| **Governance** (across all) | What is checked and kept | Output checks that show warnings and do not block the report (every figure traced to a tool result, report format checked), the tool calls behind each report are saved, questions and answers are not stored, no secrets in the code |
 
 How a request flows:
 
 - A file arrives in the **Data layer**.
-- The **Execution layer** reads it and runs the rules, using definitions from the **Context layer**.
-- The **Intelligence layer** reads the check results, investigates by calling **Execution** tools, and writes the report in a format set by the **Context layer**.
-- **Governance** checks the output (every figure cited, format followed, refusals applied) before the **Interface** shows it.
+- The **Execution layer** reads it, runs the rules and builds the report, using definitions from the **Context layer**. Code assembles the facts, patterns and verdict in a format set by the **Context layer**.
+- The **Intelligence layer** adds insights to each top issue, and can call **Execution** tools. Questions go to the AI agent, which calls tools until it can answer.
+- **Governance** checks the output (every figure cited, format followed) before the **Interface** shows it. A problem shows as a warning and does not block the report. Refusals are an instruction to the AI, not a code check.
 - The tool calls behind each report are saved. Questions and answers are not stored.
 
 ```mermaid
 flowchart TB
     D["1. Data: file arrives"]
-    E["2. Execution: reads file, runs rules"]
-    I["3. Intelligence: investigates, writes report"]
-    G["4. Governance: checks output"]
+    E["2. Execution: reads file, runs rules, builds report"]
+    I["3. Intelligence: AI adds insights"]
+    G["4. Governance: checks output, shows warnings"]
     UI["5. Interface: shows report"]
     C["Context: rules and formats"]
     D --> E

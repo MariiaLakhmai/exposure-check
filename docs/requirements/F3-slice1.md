@@ -1,9 +1,9 @@
-# F3 slice 1: checks, AI agent and web app for the Location file
+# F3 slice 1: checks, AI workflow, AI agent and web app for the Location file
 
 Version: 1.0 (draft)
 
 ## 1. Goal
-Upload one OED Location CSV in a web app. Code checks it and shows what is wrong, where, and what could not be checked. An AI agent writes the report from the check results and answers questions about them.
+Upload one OED Location CSV in a web app. Code checks it and shows what is wrong, where, and what could not be checked. An AI workflow writes the report: code builds the facts, patterns and verdict, and the AI adds insights to each top issue. An AI agent answers questions about the results.
 
 ## 2. Input
 - One OED Location file (CSV), uploaded in the web app or picked from the sample files.
@@ -45,6 +45,7 @@ This is not one of the 10 checks and gives no result. It works out which OED fil
 - A rule runs after the rules it depends on. Every rule reports a result for each field it checks: Passed, Failed, Not run (with the blocking rule), Not applicable or Not assessed.
 - Same file in, same result out.
 - The checks are code. The AI agent never runs a check or calculates a figure.
+- Code decides the order of the steps. AI is used in two places only: to write the report insights (AI workflow) and to answer questions (AI agent).
 
 ## 5. Check results (code)
 The checks return the check results, one row per rule, field and row, with these columns:
@@ -74,7 +75,7 @@ The backend runs the checks, stores check results, calls the agent and serves th
 | Endpoint | What it does |
 |---|---|
 | GET /samples | List the synthetic sample files |
-| POST /oed-sets | Upload a file or choose a sample; run the checks; return the oed_set_id |
+| POST /oed-sets | Upload a file or choose a sample; run the checks; return the oed_set_id. The report is then written in the background, after the reply |
 | GET /oed-sets | List the Checks & Reports History for the sidebar, newest first: each OED set with its upload time (UTC) and its files (file type, name, row count). Only sets whose latest report attempt is ready and with saved check results for at least one file are listed, and only those files. It reads what is saved: it runs no checks and does not call the agent |
 | GET /oed-sets/{oed_set_id}/check-results | Check results by rule: one line per rule with result, severity, counts and message |
 | GET /oed-sets/{oed_set_id}/check-results/{rule_id} | Affected rows for one rule |
@@ -92,7 +93,7 @@ Accessed through SQLAlchemy, so it can be switched to PostgreSQL by changing one
 | oed_set | oed_set_id, upload time. One submission, which can later hold up to four OED files |
 | oed_file | oed_file_id, oed_set_id, file type, file name, file hash, row count. One file in a submission |
 | check_results | check_result_id, oed_file_id, and the check results (section 5) |
-| agent_report | agent_report_id, oed_set_id, status (ready or failed), report, failure_reason, tool_calls (each with inputs and outputs), model, time |
+| agent_report | agent_report_id, oed_set_id, status (ready or failed), report, failure_reason, tool_calls (each with inputs and outputs: the record of what the report was based on), model, time |
 
 ## 9. Frontend Elements
 - **File picker** for sample files.
@@ -114,7 +115,9 @@ Accessed through SQLAlchemy, so it can be switched to PostgreSQL by changing one
 - **CSV export:** the checks and reports shown on the screen.
 - **Accessibility:** status colours always come with a text label (Failed, Warning, Not run, Passed). Text meets WCAG AA contrast.
 
-## 10. AI agent
+## 10. AI workflow and AI agent
+- **AI workflow (the report):** code fixes the order of the steps, and AI is used at one set step. This is the path from upload to saved report. The AI writes only the "AI insight" sentences. In that step Claude can also call the tools in a loop, but code controls the steps around it, so the report is still an AI workflow.
+- **AI agent (the questions):** Claude decides which tool to call next, in a loop, until it can answer. This is the question box.
 - Uses Claude only. One setting in `.env`, `AI_MODE`, decides how the agent reaches Claude:
 
 | AI_MODE | How it works | Cost |
@@ -128,10 +131,34 @@ Accessed through SQLAlchemy, so it can be switched to PostgreSQL by changing one
 - The agent can use only its own read-only tools: no files, Terminal or web.
 - It works only through tools: code functions that read the check results (the check_results table) and the rule definitions in section 3.
 - Report: three parts, Top issues, Patterns and Verdict, in the format below.
-- Answers: every answer gives the rule ID, the rule's output (what is wrong, in which rows, how many) and why, based on the rule's definition.
 - It never calculates, fixes or guesses a value. Every number comes from a tool result.
-- If the check results can't answer a question, it says so in fixed wording: "This cannot be determined from the check results."
-- If a question cannot be answered because the agent fails (for example, the usage limit is reached), the screen says why and keeps the question in the box. Nothing is stored.
+
+### Tools
+All tools are read-only. They read the check results (the check_results table) and the rule definitions in section 3. They run no check and change no data. They are defined once and used in `pro` and `api` mode. In `mock` mode no Claude is called.
+
+| Tool | Returns | Input | Used by |
+|---|---|---|---|
+| get_summary | The file checked. For every rule: its ID, name, overall result, severity, counts and messages. Also the totals for the whole file | None | Claude |
+| get_failures_by_field | For each field with failures: how many, from which rules and in which rows, most failures first. Also the rows with more than one failure | None | Claude |
+| get_failed_rows | The rows one rule failed, with field, value and message, and the rows it could not run on, with the rule that blocked it | rule_id | Claude |
+| get_top_issues | The failed rules, most serious first, up to 5. For each: what failed (fields, rows, an example), up to 3 example values and the fixed wording | None | Report code and Claude |
+| get_patterns | Rows that fail more than one rule, fields that fail more than one rule, and rules that fail in many different fields | None | Report code and Claude |
+| get_verdict | Yes, not yet or no, the biggest blocker, and the checks not run. Decided by code | None | Report code and Claude |
+| get_rule_definition | What one rule checks: its name, business rule, severity, the rules it depends on and its message | rule_id | Claude |
+
+Report code uses get_top_issues, get_patterns and get_verdict. Claude can use all 7.
+
+### AI workflow: report
+The report is written automatically after the checks finish. Each step is done by code or by the AI:
+1. **Code:** reads the uploaded file (or the chosen sample) and runs the checks.
+2. **Code:** saves the check results, then replies to the browser with the oed_set_id. The rest happens in the background, after the reply.
+3. **Code:** sends Claude a fixed request to write insights. In `mock` mode steps 3 to 5 are skipped and every insight is a mock line.
+4. **AI:** Claude calls the tools in a loop (get_top_issues first), then writes one short insight for each of the three parts of each top issue. This is the only step that uses AI.
+5. **Code:** reads Claude's reply and keeps only the insight lines. A missing insight shows as "AI insight: (missing)".
+6. **Code:** builds the report from the tools: the headings, What lines, fixed wording, Patterns and Verdict. It puts each insight after the fixed wording.
+7. **Code:** adds the rule name after any rule ID that has none.
+8. **Code:** saves the report with every tool call, its inputs and outputs, and the model. If any step fails, it saves a failed attempt with the reason. The check results are not affected.
+9. **Code:** checks the report each time it is read (see Checks on the report). A problem shows as a warning. It does not block the report.
 
 ### Report format
 The report has three parts. Their headings are on their own lines, in this order: **Top issues**, **Patterns**, **Verdict**. Code writes the headings, the What lines, the fixed wording, Patterns and Verdict. The AI writes only the "AI insight" sentences.
@@ -182,6 +209,20 @@ All are done by code when the report is read. A problem shows as a warning under
 
 Code cannot check that an AI insight avoids suggesting a replacement value in words. The AI is told never to. A replacement value written in digits is caught by the number check.
 
+### AI agent: questions
+The question box sends the user's question to the agent. No steps are fixed in advance: Claude decides which tool to call next, reads the result and repeats until it can answer. Code then adds the rule name after any rule ID that has none, and the screen shows the answer.
+- Answers: every answer gives the rule ID, the rule's output (what is wrong, in which rows, how many) and why, based on the rule's definition.
+- If the check results can't answer a question, it says so in fixed wording: "This cannot be determined from the check results."
+- If a question cannot be answered because the agent fails (for example, the usage limit is reached), the screen says why and keeps the question in the box. Nothing is stored.
+- Questions and answers are not stored. The tool calls behind an answer are used to check its numbers and then dropped.
+- Code flags every number in an answer, written in digits, that no tool returned and that is not in the question. The screen shows a warning naming it. The answer is still shown.
+
+### Limits
+- Claude can take at most 20 turns for one reply in `pro` and `api` mode. This applies to the report insights and to each question.
+- In `pro` mode a reply must finish within 300 seconds.
+- When a limit is reached, the reply fails and no part of it is used. For the report, the attempt is saved as failed with the reason, and the screen shows "The report could not be generated", the reason and a "Try again" button. For a question, the screen says why and keeps the question in the box. Nothing is stored.
+- In `api` mode the reason for the turn limit is "Claude used too many steps without finishing." For the time limit in `pro` mode it is "Claude took too long to reply. Try again."
+
 ## 11. Integrations
 - **ods-tools:** OED field definitions and code lists.
 - **Claude Agent SDK** (`pro` mode) and **Anthropic Messages API** (`api` mode): the AI agent.
@@ -201,6 +242,6 @@ Not in this version:
 | 1 | Checks and the check results | The clean file has no failures; every planted error in answer_key.md is reported with the right rule ID, count and rows |
 | 2 | Database and backend API | Submissions, files and check results are saved (in oed_set, oed_file and check_results) and returned by every endpoint; API tests pass |
 | 3 | Frontend | The check results and affected rows show for every test file, including Not run |
-| 4 | AI agent | For a fixed set of questions about the test files, every number in the answer matches a tool result and the right rule IDs are cited. The report for every test file passes the format check |
+| 4 | AI workflow and AI agent | **Workflow:** the report for every test file passes the format check.<br>**Agent:** for a fixed set of questions about the test files, every number in the answer matches a tool result and the right rule IDs are cited |
 
 All tests pass at every step.
