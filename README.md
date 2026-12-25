@@ -4,7 +4,7 @@ A data-quality checker for insurance exposure files in the Open Exposure Data (O
 
 A personal project, built on my own time with synthetic data, to show how I design and build AI agents that work alongside rule-based code.
 
-**Status:** in progress.
+**Status:** first version complete. It checks Location files; more file types are planned.
 
 <!-- Add the demo video and screenshots here -->
 
@@ -204,4 +204,4 @@ Mariia Lakhmai
 
 ## Licence
 
-All rights reserved. You may view the code, but not copy, modify or reuse it without permission.
+All rights reserved. You may view the code, but not copy, modify or reuse it without permission. See [LICENSE](LICENSE).
