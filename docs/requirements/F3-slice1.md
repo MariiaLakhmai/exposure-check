@@ -146,19 +146,8 @@ All tools are read-only. They read the check results (the check_results table) a
 | get_verdict | Yes, not yet or no, the biggest blocker, and the checks not run. Decided by code | None | Report code and Claude |
 | get_rule_definition | What one rule checks: its name, business rule, severity, the rules it depends on and its message | rule_id | Claude |
 
-Report code uses get_top_issues, get_patterns and get_verdict. Claude can use all 7.
-
 ### AI workflow: report
-The report is written automatically after the checks finish. Each step is done by code or by the AI:
-1. **Code:** reads the uploaded file (or the chosen sample) and runs the checks.
-2. **Code:** saves the check results, then replies to the browser with the oed_set_id. The rest happens in the background, after the reply.
-3. **Code:** sends Claude a fixed request to write insights. In `mock` mode steps 3 to 5 are skipped and every insight is a mock line.
-4. **AI:** Claude calls the tools in a loop (get_top_issues first), then writes one short insight for each of the three parts of each top issue. This is the only step that uses AI.
-5. **Code:** reads Claude's reply and keeps only the insight lines. A missing insight shows as "AI insight: (missing)".
-6. **Code:** builds the report from the tools: the headings, What lines, fixed wording, Patterns and Verdict. It puts each insight after the fixed wording.
-7. **Code:** adds the rule name after any rule ID that has none.
-8. **Code:** saves the report with every tool call, its inputs and outputs, and the model. If any step fails, it saves a failed attempt with the reason. The check results are not affected.
-9. **Code:** checks the report each time it is read (see Checks on the report). A problem shows as a warning. It does not block the report.
+The report is written automatically after the checks finish. 
 
 ### Report format
 The report has three parts. Their headings are on their own lines, in this order: **Top issues**, **Patterns**, **Verdict**. Code writes the headings, the What lines, the fixed wording, Patterns and Verdict. The AI writes only the "AI insight" sentences.
@@ -199,23 +188,8 @@ Added by code under Possible root cause, Possible impact and Next. It contains n
 | SF07a | Local or older codes rather than OED codes. | The location may not match the model's data for this field. | Ask the sender which code list these values came from, and whether they were mapped to OED codes. |
 | SF08 | Dates exported in a local format. | The location may be assigned to the wrong policy period. | Ask the sender which date format their system exports, and for dates written as YYYY-MM-DD. |
 
-### Checks on the report
-All are done by code when the report is read. A problem shows as a warning under the report. The report is still shown.
-- Every number written in digits must appear in a tool result (see above).
-- The three headings are present, each on its own line, in order.
-- No part is empty. A part with nothing to say contains "None", and "None" is not used when the tools found something.
-- Each issue has What, Possible root cause, Possible impact and Next in that order, and each of the last three has an AI insight.
-- The report was built from the top issues, patterns and verdict tools.
-
-Code cannot check that an AI insight avoids suggesting a replacement value in words. The AI is told never to. A replacement value written in digits is caught by the number check.
-
 ### AI agent: questions
-The question box sends the user's question to the agent. No steps are fixed in advance: Claude decides which tool to call next, reads the result and repeats until it can answer. Code then adds the rule name after any rule ID that has none, and the screen shows the answer.
-- Answers: every answer gives the rule ID, the rule's output (what is wrong, in which rows, how many) and why, based on the rule's definition.
-- If the check results can't answer a question, it says so in fixed wording: "This cannot be determined from the check results."
-- If a question cannot be answered because the agent fails (for example, the usage limit is reached), the screen says why and keeps the question in the box. Nothing is stored.
-- Questions and answers are not stored. The tool calls behind an answer are used to check its numbers and then dropped.
-- Code flags every number in an answer, written in digits, that no tool returned and that is not in the question. The screen shows a warning naming it. The answer is still shown.
+The question box sends the user's question to the agent. No steps are fixed in advance: Claude decides which tool to call next, reads the result and repeats until it can answer.
 
 ### Limits
 - Claude can take at most 20 turns for one reply in `pro` and `api` mode. This applies to the report insights and to each question.
@@ -234,14 +208,3 @@ Not in this version:
 - Deleting or searching the Checks & Reports History, and showing past questions and answers (they are not stored).
 - Using the file type rule (section 3). It is built and tested but switched off.
 - Publishing online, user accounts and logins.
-
-## 13. Build order and done when
-
-| Step | Build | Done when |
-|---|---|---|
-| 1 | Checks and the check results | The clean file has no failures; every planted error in answer_key.md is reported with the right rule ID, count and rows |
-| 2 | Database and backend API | Submissions, files and check results are saved (in oed_set, oed_file and check_results) and returned by every endpoint; API tests pass |
-| 3 | Frontend | The check results and affected rows show for every test file, including Not run |
-| 4 | AI workflow and AI agent | **Workflow:** the report for every test file passes the format check.<br>**Agent:** for a fixed set of questions about the test files, every number in the answer matches a tool result and the right rule IDs are cited |
-
-All tests pass at every step.
