@@ -43,6 +43,19 @@ INSIGHTS = "\n".join(
 )
 
 
+# ...and its summary of the whole file.
+SUMMARY = """Summary
+Main root causes:
+- Values in number fields look hand-typed or exported with formatting. [SF04, SF08]
+- Some codes may be local rather than OED codes. [SF07a]
+Overall impact:
+- Rows with unreadable values cannot be used as written. [SF04, SF05]
+Next steps:
+- Ask the sender for a re-export. [SF04]
+- Ask the sender for the missing values. [SF02]"""
+FULL_REPLY = f"{INSIGHTS}\n{SUMMARY}"
+
+
 @pytest.fixture
 def toolbox(tmp_path, monkeypatch):
     monkeypatch.setenv("AI_MODE", "pro")
@@ -65,13 +78,15 @@ def fake_claude(monkeypatch, *messages, raises=None):
 
 
 def test_the_report_is_built_by_code_with_claudes_insights_added(toolbox, monkeypatch):
-    fake_claude(monkeypatch, result(INSIGHTS))
+    fake_claude(monkeypatch, result(FULL_REPLY))
     text = write_report(toolbox, load_settings()).text
     assert text.startswith("Top issues\n1. SF04 Wrong data type (Error)\n   What: 4 values in 4 rows")
     assert "Possible root cause: The values were exported with formatting, or typed by hand. AI insight: Insight 1a." in text
     assert "   Next: Ask the sender to supply the missing values from their source system. AI insight: Insight 3c." in text
     assert text.endswith("(blocked by SF04 Wrong data type).")
     assert "MOCK" not in text
+    assert "\nSummary\nMain root causes:\n- Values in number fields look hand-typed" in text
+    assert "[SF04, SF08]" in text  # the IDs in brackets stay bare, with no names
     assert format_problems(text, toolbox.calls) == []
     assert unverified_numbers(text, toolbox.calls) == []
 
@@ -177,7 +192,7 @@ def test_missing_claude_code_is_explained(toolbox, monkeypatch):
 def test_works_from_inside_the_web_server(client, monkeypatch):
     """The backend calls the agent from a worker thread; the fake checks that path."""
     monkeypatch.setenv("AI_MODE", "pro")
-    fake_claude(monkeypatch, result(INSIGHTS))
+    fake_claude(monkeypatch, result(FULL_REPLY))
     upload = client.post("/oed-sets", data={"sample": "loc_row_errors.csv"}).json()
     report = client.get(f"/oed-sets/{upload['oed_set_id']}/report").json()
     assert (report["status"], report["mode"]) == ("ready", "pro")

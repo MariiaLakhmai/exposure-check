@@ -7,6 +7,7 @@ interface Props {
   onFile: (file: File) => void
 }
 
+/** The sample picker and the upload button. They sit in the page header. */
 export function FilePicker({ busy, onSample, onFile }: Props) {
   const [samples, setSamples] = useState<string[]>([])
   const [chosen, setChosen] = useState('')
@@ -17,41 +18,39 @@ export function FilePicker({ busy, onSample, onFile }: Props) {
   }, [])
 
   return (
-    <section className="card">
-      <div className="picker">
-        <form
-          onSubmit={(event) => {
-            event.preventDefault()
-            onSample(chosen)
+    <>
+      <form
+        className="picker"
+        onSubmit={(event) => {
+          event.preventDefault()
+          onSample(chosen)
+        }}
+      >
+        <label htmlFor="sample">Sample file</label>
+        <select id="sample" value={chosen} onChange={(e) => setChosen(e.target.value)}>
+          <option value="">Choose a sample…</option>
+          {samples.map((name) => (
+            <option key={name}>{name}</option>
+          ))}
+        </select>
+        <button disabled={busy || !chosen}>Check sample</button>
+      </form>
+      {/* A label styled as a button. The real file input is hidden but still works by keyboard. */}
+      <label className={`button primary upload${busy ? ' disabled' : ''}`}>
+        Upload Location CSV
+        <input
+          className="visually-hidden"
+          type="file"
+          accept=".csv"
+          disabled={busy}
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            event.target.value = '' // so the same file can be chosen again
+            if (file) onFile(file)
           }}
-        >
-          <div>
-            <label htmlFor="sample">Sample file</label>
-            <select id="sample" value={chosen} onChange={(e) => setChosen(e.target.value)}>
-              <option value="">Choose a sample…</option>
-              {samples.map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
-          </div>
-          <button disabled={busy || !chosen}>Check sample</button>
-        </form>
-        <div>
-          <label htmlFor="file">Or upload an OED Location CSV</label>
-          <input
-            id="file"
-            type="file"
-            accept=".csv"
-            disabled={busy}
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              event.target.value = '' // so the same file can be chosen again
-              if (file) onFile(file)
-            }}
-          />
-        </div>
-      </div>
-      {error && <p className="error">{error}</p>}
-    </section>
+        />
+      </label>
+      {error && <p className="error picker-error">{error}</p>}
+    </>
   )
 }

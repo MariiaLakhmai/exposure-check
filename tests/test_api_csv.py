@@ -245,3 +245,11 @@ def test_downloads_as_a_file_that_excel_reads_correctly(client):
 
 def test_unknown_oed_set_is_not_found(client):
     assert client.get("/oed-sets/999/check-results.csv").status_code == 404
+
+
+def test_the_summary_is_in_the_csv_between_patterns_and_verdict(client):
+    report, _ = split(download(client, "loc_row_errors.csv"))
+    texts = [row[1] for row in report if row[0] == "Report"]
+    assert texts.index("Patterns") < texts.index("Summary") < texts.index("Verdict")
+    assert texts[texts.index("Summary") + 1] == "Main root causes:"
+    assert "• AI summary (mock): not written, no AI was used." in texts

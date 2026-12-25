@@ -3,7 +3,7 @@
 from . import api_mode, mock, pro
 from .errors import AgentError
 from .output_checks import add_rule_names, format_problems, unverified_numbers
-from .report import assemble, parse_insights
+from .report import assemble, parse_insights, parse_summary, split_reply
 from .prompts import REPORT_REQUEST
 from .reply import Reply
 from .settings import MODES, Settings, load_settings
@@ -30,7 +30,8 @@ def write_report(toolbox: ToolBox, settings: Settings) -> Reply:
         return Reply(add_rule_names(assemble(toolbox, None)), mock.MODEL)
     ask = pro.reply if settings.mode == "pro" else api_mode.reply
     reply = ask(toolbox, REPORT_REQUEST, settings)
-    text = assemble(toolbox, parse_insights(reply.text))
+    insights_text, summary_text = split_reply(reply.text)
+    text = assemble(toolbox, parse_insights(insights_text), parse_summary(summary_text))
     return Reply(add_rule_names(text), reply.model)
 
 

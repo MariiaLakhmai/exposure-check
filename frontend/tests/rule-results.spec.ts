@@ -12,14 +12,21 @@ for (const file of ALL_FILES) {
       const line = page.getByTestId(`rule-${rule.ruleId}`)
       await expect(line.getByTestId('result')).toHaveText(rule.result)
       if (rule.blockedBy) {
-        await expect(line.getByTestId('count-Not run')).not.toHaveText('0')
-        await expect(line.getByTestId('messages')).toContainText(`blocked by ${rule.blockedBy}`)
+        // Only the field checks show counts; the message is in the opened rule.
+        if (rule.ruleId.startsWith('SF')) {
+          await expect(line.getByTestId('count-Not run')).not.toHaveText('0')
+        }
+        await line.click()
+        await expect(page.getByTestId(`affected-${rule.ruleId}`)).toContainText(
+          `Blocked by ${rule.blockedBy} (`,
+        )
+        await line.click()
       }
     }
   })
 }
 
-test('each line shows severity, the four counts and the message', async ({ page }) => {
+test('each field check shows severity and the four counts; its message is in the opened rule', async ({ page }) => {
   await checkSample(page, 'loc_row_errors.csv')
   const line = page.getByTestId('rule-SF05')
   await expect(line.getByTestId('severity')).toHaveText('Error')
@@ -27,9 +34,8 @@ test('each line shows severity, the four counts and the message', async ({ page 
   await expect(line.getByTestId('count-Not run')).toHaveText('4')
   await expect(line.getByTestId('count-Not applicable')).toHaveText(/^\d+$/)
   await expect(line.getByTestId('count-Passed')).toHaveText(/^\d+$/)
-  await expect(line.getByTestId('messages')).toContainText(
-    'Not run on 4 values in BuildingTIV, ContentsTIV, OtherTIV, YearBuilt: blocked by SF04 (Wrong data type)',
-  )
+  await line.click()
+  await expect(page.getByTestId('affected-SF05')).toContainText('Blocked by SF04 (Wrong data type)')
 })
 
 test('every rule is listed with its ID and name', async ({ page }) => {
@@ -43,7 +49,7 @@ test('every rule is listed with its ID and name', async ({ page }) => {
 test('uploading a file runs the checks straight away', async ({ page }) => {
   await page.goto('/')
   await page
-    .getByLabel('Or upload an OED Location CSV')
+    .getByLabel('Upload Location CSV')
     .setInputFiles(fileURLToPath(new URL('../../testdata/loc_row_errors.csv', import.meta.url)))
   await expect(page.getByTestId('file-name')).toHaveText('loc_row_errors.csv')
   await expect(page.getByText('20 rows')).toBeVisible()

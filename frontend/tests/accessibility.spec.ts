@@ -30,13 +30,13 @@ for (const file of ['loc_row_errors.csv', 'loc_blank_optional.csv', 'loc_fl02_he
   })
 }
 
-test('a rule description and a failed report', async ({ page }) => {
+test('the four-results explanation and a failed report', async ({ page }) => {
   await page.route('**/api/oed-sets/*/report', (route) =>
     route.fulfill({ json: { status: 'failed', report: '', reason: 'The usage limit is reached.' } }),
   )
   await checkSample(page, 'loc_row_errors.csv')
   await expect(page.getByText('The report could not be generated')).toBeVisible()
-  await page.getByRole('button', { name: 'About SF04 Wrong data type' }).click()
+  await page.getByRole('button', { name: 'What the four results mean' }).click()
   await expect(page.getByRole('tooltip')).toBeVisible()
   expect(await problems(page)).toEqual([])
 })

@@ -2,20 +2,20 @@
 import { expect, test } from '@playwright/test'
 import { checkSample } from './helpers'
 
-test('uses the two fonts, bundled with the app', async ({ page }) => {
+test('uses Inter for all text, bundled with the app', async ({ page }) => {
   const elsewhere: string[] = []
   page.on('request', (request) => {
     if (new URL(request.url()).hostname !== 'localhost') elsewhere.push(request.url())
   })
   await checkSample(page, 'loc_row_errors.csv')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-family', /Source Serif 4/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-family', /Inter/)
   await expect(page.locator('body')).toHaveCSS('font-family', /Inter/)
   const loaded = await page.evaluate(async () => {
     await document.fonts.ready
     return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family)
   })
-  expect(loaded.join()).toContain('Source Serif 4')
   expect(loaded.join()).toContain('Inter')
+  expect(loaded.join()).not.toContain('Source Serif 4')
   expect(elsewhere).toEqual([])
 })
 

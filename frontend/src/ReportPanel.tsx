@@ -1,61 +1,24 @@
-import { useEffect, useState } from 'react'
-import { getReport, retryReport, type Report } from './api'
+import type { Report, RuleSummary } from './api'
 import { FormatWarning } from './FormatWarning'
 import { ModelName } from './ModelName'
 import { NumberWarning } from './NumberWarning'
-import { parseReport } from './parseReport'
+import type { ParsedReport } from './parseReport'
 import { ReportView } from './ReportView'
 
-const CHECK_AGAIN_AFTER_MS = 1000
+interface Props {
+  report: Report | null
+  parsed: ParsedReport | null // null when the report cannot be laid out
+  writing: boolean
+  tryAgain: () => void
+  rules: RuleSummary[]
+  onOpenRule: (ruleId: string) => void
+}
 
-const failed = (reason: string): Report => ({ status: 'failed', report: '', reason })
-
-export function ReportPanel({ oedSetId }: { oedSetId: number }) {
-  const [report, setReport] = useState<Report | null>(null) // null: not heard back yet
-  const [retrying, setRetrying] = useState(false)
-
-  // Ask for the report until it is no longer pending.
-  const waiting = report === null || report.status === 'pending'
-  useEffect(() => {
-    if (!waiting) return
-    let stopped = false
-    let timer: number
-    async function ask() {
-      const answer = await getReport(oedSetId).catch((e: Error) => failed(e.message))
-      if (stopped) return
-      setReport(answer)
-      if (answer.status === 'pending') timer = window.setTimeout(ask, CHECK_AGAIN_AFTER_MS)
-    }
-    ask()
-    return () => {
-      stopped = true
-      window.clearTimeout(timer)
-    }
-  }, [oedSetId, waiting])
-
-  async function tryAgain() {
-    setRetrying(true)
-    try {
-      // The report may be fine and only fetching it went wrong, so look first.
-      const current = await getReport(oedSetId)
-      setReport(current.status === 'failed' ? await retryReport(oedSetId) : current)
-    } catch (e) {
-      setReport(failed((e as Error).message))
-    } finally {
-      setRetrying(false)
-    }
-  }
-
-  // The laid-out view is used only for a report with no format problems that parses exactly.
-  const parsed =
-    report && report.status === 'ready' && !report.format_problems?.length
-      ? parseReport(report.report)
-      : null
-
+export function ReportPanel({ report, parsed, writing, tryAgain, rules, onOpenRule }: Props) {
   return (
-    <section className="card" aria-label="AI report">
+    <section className="card report-card" aria-label="AI report">
       <h2>AI report</h2>
-      {retrying || waiting ? (
+      {writing || !report ? (
         <p role="status">Writing the report…</p>
       ) : report.status === 'failed' ? (
         <div role="alert">
@@ -72,7 +35,7 @@ export function ReportPanel({ oedSetId }: { oedSetId: number }) {
           <NumberWarning numbers={report.unverified_numbers} />
           <FormatWarning problems={report.format_problems} />
           {parsed ? (
-            <ReportView parsed={parsed} />
+            <ReportView parsed={parsed} rules={rules} onOpenRule={onOpenRule} />
           ) : (
             <p className="report-text">{report.report}</p>
           )}

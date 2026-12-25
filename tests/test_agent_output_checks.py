@@ -56,6 +56,8 @@ def test_without_tool_results_every_number_is_reported():
         ("SF04: wrong data type", "SF04: wrong data type"),
         ("**SF04** Wrong data type", "**SF04** Wrong data type"),
         ("Wrong data type (SF04)", "Wrong data type (SF04)"),
+        ("Based on [SF04, SF07a] only.", "Based on [SF04, SF07a] only."),  # IDs in brackets stay bare
+        ("SF05 fails. [SF05]", "SF05 Outside OED valid range fails. [SF05]"),
         (
             "Blocked by SF04.",
             "Blocked by SF04 Wrong data type.",

@@ -5,7 +5,15 @@ from agent_helpers import toolbox_for
 from helpers import ALL_FILES
 
 from exposure_check.agent import format_problems, load_settings, unverified_numbers, write_report
-from exposure_check.agent.report import MOCK_BANNER, MOCK_INSIGHT, assemble, parse_insights
+from exposure_check.agent.report import (
+    MOCK_BANNER,
+    MOCK_INSIGHT,
+    MOCK_SUMMARY,
+    assemble,
+    parse_insights,
+    parse_summary,
+    split_reply,
+)
 
 SAMPLE = f"""{MOCK_BANNER}
 
@@ -44,6 +52,14 @@ Patterns
 - SF05 Outside OED valid range fails in 4 different fields: BuildingTIV, Latitude, Longitude, NumberOfStoreys.
 - SF07a Invalid code (core lists) fails in 3 different fields: ConstructionCode, CountryCode, OccupancyCode.
 
+Summary
+Main root causes:
+- {MOCK_SUMMARY}
+Overall impact:
+- {MOCK_SUMMARY}
+Next steps:
+- {MOCK_SUMMARY}
+
 Verdict
 Not yet.
 Biggest blocker: SF04 Wrong data type, which affects 4 rows.
@@ -62,7 +78,8 @@ def test_the_mock_report_for_the_row_errors_file(tmp_path):
 def test_a_clean_file_says_none_and_yes(tmp_path):
     report, _ = mock_report(tmp_path, "loc_clean.csv")
     assert report.split("\n\n", 1)[1] == (
-        "Top issues\nNone\n\nPatterns\nNone\n\nVerdict\n"
+        "Top issues\nNone\n\nPatterns\nNone\n\n"
+        "Summary\nMain root causes:\nNone\nOverall impact:\nNone\nNext steps:\nNone\n\nVerdict\n"
         "Yes. This means the file passed the checks. It does not mean the data is correct.\n"
         "Biggest blocker: None.\nChecks not run: None."
     )
@@ -117,7 +134,9 @@ def test_the_headings_must_be_in_order(good):
     head, rest = report.split("\nPatterns\n")
     patterns, verdict = rest.split("\nVerdict\n")
     bad = f"{head}\nVerdict\n{verdict}\nPatterns\n{patterns}"
-    assert "The headings are not in the order Top issues, Patterns, Verdict." in format_problems(bad, toolbox.calls)
+    assert "The headings are not in the order Top issues, Patterns, Summary, Verdict." in format_problems(
+        bad, toolbox.calls
+    )
 
 
 def test_nothing_may_come_before_the_first_heading(good):
@@ -165,3 +184,142 @@ def test_a_report_not_built_from_the_tools_is_flagged():
         "The report was not built from the get_patterns tool.",
         "The report was not built from the get_verdict tool.",
     ]
+
+
+# ---- the Summary of the whole file
+GOOD_SUMMARY = """Summary
+Main root causes:
+- Values in number fields look hand-typed. [SF04]
+- Some codes may be local ones. [SF07a, SF08]
+Overall impact:
+- Some rows cannot be used as written. [SF04, SF05]
+Next steps:
+- Ask the sender for a re-export. [SF04]"""
+
+
+def with_summary(report: str, summary_text: str) -> str:
+    head = report.split("\nSummary\n")[0]
+    verdict = report.split("\nVerdict\n")[1]
+    return f"{head}\n{summary_text}\n\nVerdict\n{verdict}"
+
+
+def test_the_reply_is_split_into_insights_and_summary():
+    insights, summary = split_reply("Issue 1\nNext: x\nSummary\nOverall impact:\n- y [SF04]")
+    assert parse_insights(insights) == {1: {"Next": "x"}}  # the summary is not read as an insight
+    assert parse_summary(summary) == {"Overall impact": ["y [SF04]"]}
+
+
+def test_summary_points_are_read_by_part():
+    reply = (
+        "Main root causes:\n- One that\n  wraps. [SF04]\n* Two. [SF05]\n"
+        "Overall impact: - Three. [SF02]\nnext steps:\n1. Four. [SF08]\n"
+    )
+    assert parse_summary(reply) == {
+        "Main root causes": ["One that wraps. [SF04]", "Two. [SF05]"],
+        "Overall impact": ["Three. [SF02]"],
+        "Next steps": ["Four. [SF08]"],
+    }
+
+
+def test_the_summary_sits_between_patterns_and_verdict(good):
+    report, _ = good
+    assert report.index("\nPatterns\n") < report.index("\nSummary\n") < report.index("\nVerdict\n")
+
+
+def test_a_good_summary_has_no_problems(tmp_path):
+    toolbox = toolbox_for(tmp_path, "loc_row_errors.csv")
+    report = assemble(toolbox, None, parse_summary(GOOD_SUMMARY))
+    assert "- Values in number fields look hand-typed. [SF04]" in report
+    assert format_problems(report, toolbox.calls) == []
+
+
+def test_a_summary_part_the_ai_leaves_out_is_marked_and_reported(tmp_path):
+    toolbox = toolbox_for(tmp_path, "loc_row_errors.csv")
+    report = assemble(toolbox, None, parse_summary("Overall impact:\n- Rows are unusable. [SF04]"))
+    assert "Main root causes:\n- (missing)\nOverall impact:\n- Rows are unusable. [SF04]\nNext steps:\n- (missing)" in report
+    problems = format_problems(report, toolbox.calls)
+    assert "The Summary part 'Main root causes' is missing." in problems
+    assert "The Summary part 'Next steps' is missing." in problems
+    assert not any("Overall impact" in p for p in problems)
+
+
+def test_a_reply_with_no_summary_at_all_marks_all_three_parts(tmp_path):
+    toolbox = toolbox_for(tmp_path, "loc_row_errors.csv")
+    report = assemble(toolbox, {}, {})
+    assert report.count("- (missing)") == 3
+    problems = format_problems(report, toolbox.calls)
+    assert [p for p in problems if "Summary part" in p] == [
+        f"The Summary part '{part}' is missing." for part in ("Main root causes", "Overall impact", "Next steps")
+    ]
+
+
+def test_a_point_that_names_a_rule_that_did_not_fail_is_reported(tmp_path):
+    toolbox = toolbox_for(tmp_path, "loc_row_errors.csv")
+    # SF01 passed in this file; SF99 is not a rule.
+    summary = parse_summary(
+        "Main root causes:\n- a [SF01]\n- b [SF99]\nOverall impact:\n- c [SF04]\nNext steps:\n- d [SF04]"
+    )
+    problems = format_problems(assemble(toolbox, None, summary), toolbox.calls)
+    assert "A point under 'Main root causes' names SF01, which did not fail." in problems
+    assert "A point under 'Main root causes' names SF99, which is not a rule." in problems
+
+
+def test_a_point_that_names_no_rule_is_reported(tmp_path):
+    toolbox = toolbox_for(tmp_path, "loc_row_errors.csv")
+    summary = parse_summary("Main root causes:\n- No rule named.\n- Empty. []\nOverall impact:\n- x [SF04]\nNext steps:\n- y [SF04]")
+    problems = format_problems(assemble(toolbox, None, summary), toolbox.calls)
+    assert "A point under 'Main root causes' does not end with the rule IDs it is based on, in square brackets." in problems
+    assert "A point under 'Main root causes' names no rule." in problems
+
+
+def test_more_than_three_points_in_a_part_is_reported(tmp_path):
+    toolbox = toolbox_for(tmp_path, "loc_row_errors.csv")
+    summary = parse_summary(GOOD_SUMMARY.replace("Next steps:", "Next steps:\n- a [SF04]\n- b [SF04]\n- c [SF04]"))
+    assert "The Summary part 'Next steps' has more than 3 points." in format_problems(
+        assemble(toolbox, None, summary), toolbox.calls
+    )
+
+
+def test_none_is_not_allowed_in_the_summary_when_rules_failed(tmp_path):
+    toolbox = toolbox_for(tmp_path, "loc_row_errors.csv")
+    report = assemble(toolbox, None, parse_summary(GOOD_SUMMARY))
+    bad = report.replace("Next steps:\n- Ask the sender for a re-export. [SF04]", "Next steps:\nNone")
+    assert "The Summary part 'Next steps' says None, but the checks found something." in format_problems(
+        bad, toolbox.calls
+    )
+
+
+def test_text_is_not_allowed_in_the_summary_when_nothing_failed(tmp_path):
+    report, toolbox = mock_report(tmp_path, "loc_clean.csv")
+    bad = report.replace("Next steps:\nNone", "Next steps:\n- Do something. [SF04]")
+    assert "The Summary part 'Next steps' has text, but the checks found nothing." in format_problems(
+        bad, toolbox.calls
+    )
+
+
+def test_the_three_parts_must_be_in_order(good):
+    report, toolbox = good
+    bad = report.replace("Overall impact:", "Impact:")
+    assert "The Summary must have Main root causes, Overall impact and Next steps, in that order." in format_problems(
+        bad, toolbox.calls
+    )
+
+
+def test_the_summary_is_not_built_without_the_summary_tool(good):
+    report, toolbox = good
+    calls = [c for c in toolbox.calls if c["tool"] != "get_summary"]
+    assert "The report was not built from the get_summary tool." in format_problems(report, calls)
+
+
+def test_an_old_report_without_a_summary_is_checked_as_before_with_no_warning(good):
+    report, toolbox = good
+    old = report.split("\nSummary\n")[0] + "\n\nVerdict\n" + report.split("\nVerdict\n")[1]
+    # Whether or not the AI called get_summary then makes no difference.
+    assert format_problems(old, toolbox.calls) == []
+    assert format_problems(old, [c for c in toolbox.calls if c["tool"] != "get_summary"]) == []
+
+
+def test_mock_summary_lines_are_not_warned_about(good):
+    report, toolbox = good
+    assert MOCK_SUMMARY in report
+    assert format_problems(report, toolbox.calls) == []

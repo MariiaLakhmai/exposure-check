@@ -23,11 +23,20 @@ def unverified_numbers(answer: str, tool_calls: list[dict], question: str = "") 
     return list(dict.fromkeys(n for n in numbers_in(answer) if n not in known))
 
 
+# A Summary point ends with the IDs of its rules in square brackets: IDs only, no names.
+_IDS = "|".join(sorted(RULES, key=len, reverse=True))
+ID_BRACKET = re.compile(rf"\[\s*(?:\b(?:{_IDS})\b\s*,?\s*)+\]")
+ID_OR_BRACKET = re.compile(rf"(?P<bracket>{ID_BRACKET.pattern})|\b(?P<id>{_IDS})\b")
+
+
 def add_rule_names(text: str) -> str:
-    """Put the rule's name after any rule ID that was given without it."""
+    """Put the rule's name after any rule ID that was given without it. The IDs in square
+    brackets stay as they are."""
 
     def named(match: re.Match) -> str:
-        rule_id = match[1]
+        if match["bracket"]:
+            return match[0]
+        rule_id = match["id"]
         name = RULES[rule_id].defect
         after = text[match.end() :].lstrip(" \t(:-–—*").lower()
         before = text[: match.start()].rstrip(" \t(*").lower()
@@ -35,13 +44,18 @@ def add_rule_names(text: str) -> str:
             return rule_id
         return f"{rule_id} {name}"
 
-    return RULE_ID.sub(named, text)
+    return ID_OR_BRACKET.sub(named, text)
 
 
 # ---- the format of a report (section 10 of the requirements)
-HEADINGS = ("Top issues", "Patterns", "Verdict")
+OLD_HEADINGS = ("Top issues", "Patterns", "Verdict")  # reports saved before the Summary existed
+ALL_HEADINGS = ("Top issues", "Patterns", "Summary", "Verdict")
+SUMMARY_PARTS = ("Main root causes", "Overall impact", "Next steps")
+MAX_POINTS = 3
+MOCK_SUMMARY = "AI summary (mock): not written, no AI was used."
 PART_LABELS = ("What:", "Possible root cause:", "Possible impact:", "Next:")
 REQUIRED_TOOLS = ("get_top_issues", "get_patterns", "get_verdict")
+SUMMARY_TOOL = "get_summary"  # code calls it when it writes the Summary
 ISSUE_START = re.compile(r"^\d+\. ")
 
 
@@ -52,21 +66,25 @@ def tool_output(tool_calls: list[dict], name: str) -> dict | None:
 
 def format_problems(report: str, tool_calls: list[dict]) -> list[str]:
     """What is wrong with the format of a report, in plain English. Empty if nothing is."""
-    problems = [
-        f"The report was not built from the {tool} tool."
-        for tool in REQUIRED_TOOLS
-        if tool_output(tool_calls, tool) is None
-    ]
     lines = [line.rstrip() for line in report.splitlines() if line.strip()]
     if lines and lines[0].startswith("MOCK REPORT."):
         lines = lines[1:]
+    # An old report has no Summary heading: it is checked as before, with no warning about it.
+    has_summary = "Summary" in (line.strip() for line in lines)
+    HEADINGS = ALL_HEADINGS if has_summary else OLD_HEADINGS
+    tools = (*REQUIRED_TOOLS, SUMMARY_TOOL) if has_summary else REQUIRED_TOOLS
+    problems = [
+        f"The report was not built from the {tool} tool."
+        for tool in tools
+        if tool_output(tool_calls, tool) is None
+    ]
 
     where = {h: [i for i, line in enumerate(lines) if line.strip() == h] for h in HEADINGS}
     problems += [f"The heading '{h}' is missing." for h in HEADINGS if not where[h]]
     if all(where.values()):
         firsts = [where[h][0] for h in HEADINGS]
         if firsts != sorted(firsts):
-            problems.append("The headings are not in the order Top issues, Patterns, Verdict.")
+            problems.append(f"The headings are not in the order {', '.join(HEADINGS)}.")
         if firsts[0] != 0:
             problems.append("There is text before the heading 'Top issues'.")
     else:
@@ -91,6 +109,64 @@ def format_problems(report: str, tool_calls: list[dict]) -> list[str]:
             problems.append(f"The part '{heading}' has text, but the checks found nothing.")
 
     problems += issue_problems(bodies["Top issues"], issues)
+    if has_summary:
+        problems += summary_problems(bodies["Summary"], tool_output(tool_calls, SUMMARY_TOOL))
+    return problems
+
+
+def summary_problems(body: list[str], checked: dict | None) -> list[str]:
+    """What is wrong with the Summary: its three parts, its points, and the rules they name."""
+    failed = {r["rule_id"] for r in (checked or {}).get("rules", []) if r["result"] == "Failed"}
+    parts: dict[str, list[str]] = {}
+    labels = [line[:-1] for line in body if line.endswith(":") and line[:-1] in SUMMARY_PARTS]
+    if labels != list(SUMMARY_PARTS):
+        return ["The Summary must have Main root causes, Overall impact and Next steps, in that order."]
+    current = ""
+    for line in body:
+        if line.endswith(":") and line[:-1] in SUMMARY_PARTS:
+            current = line[:-1]
+            parts[current] = []
+        else:
+            parts[current].append(line)
+
+    problems = []
+    for part, lines in parts.items():
+        points = [line[2:] for line in lines if line.startswith("- ")]
+        if lines == ["None"]:
+            if failed:
+                problems.append(f"The Summary part '{part}' says None, but the checks found something.")
+            continue
+        if not failed:
+            problems.append(f"The Summary part '{part}' has text, but the checks found nothing.")
+            continue
+        if not points or len(points) != len(lines):
+            problems.append(f"The Summary part '{part}' must be a list of points starting with '- '.")
+            continue
+        if len(points) > MAX_POINTS:
+            problems.append(f"The Summary part '{part}' has more than {MAX_POINTS} points.")
+        for point in points:
+            if point == MOCK_SUMMARY:
+                continue
+            if point == "(missing)":
+                problems.append(f"The Summary part '{part}' is missing.")
+                continue
+            problems += point_problems(part, point, failed)
+    return problems
+
+
+def point_problems(part: str, point: str, failed: set[str]) -> list[str]:
+    match = re.search(r"\[([^\[\]]*)\]\s*$", point)
+    if not match:
+        return [f"A point under '{part}' does not end with the rule IDs it is based on, in square brackets."]
+    named = [x.strip() for x in match[1].split(",") if x.strip()]
+    if not named:
+        return [f"A point under '{part}' names no rule."]
+    problems = []
+    for rule_id in named:
+        if rule_id not in RULES:
+            problems.append(f"A point under '{part}' names {rule_id}, which is not a rule.")
+        elif rule_id not in failed:
+            problems.append(f"A point under '{part}' names {rule_id}, which did not fail.")
     return problems
 
 
