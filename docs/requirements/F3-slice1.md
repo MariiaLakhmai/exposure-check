@@ -47,7 +47,7 @@ This is not one of the 10 checks and gives no result. It works out which OED fil
 - The checks are code. The AI agent never runs a check or calculates a figure.
 - Code decides the order of the steps. AI is used in two places only: to write the report insights (AI workflow) and to answer questions (AI agent).
 
-## 5. Check results (code)
+## 5. Check results 
 The checks return the check results, one row per rule, field and row, with these columns:
 
 | Column | Example |
@@ -96,6 +96,8 @@ Accessed through SQLAlchemy, so it can be switched to PostgreSQL by changing one
 | agent_report | agent_report_id, oed_set_id, status (ready or failed), report, failure_reason, tool_calls (each with inputs and outputs: the record of what the report was based on), model, time |
 
 ## 9. Frontend Elements
+docs/requirements/F3-exposure-check-UI.png
+
 - **File picker** for sample files.
 - **File upload button.**
 - **Check results:** one line per rule in the specified format (see the [check results format](#5-check-results-code) above).
