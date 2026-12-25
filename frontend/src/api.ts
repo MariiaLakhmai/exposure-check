@@ -16,6 +16,13 @@ export interface RuleSummary {
   severity: string
   counts: Record<Outcome, number>
   messages: string[]
+  fields: string[] // the fields that failed, by the first row each fails in
+  passed_text: string // a short sentence for when the rule passed
+  required_columns: string[] // only SF01: the columns it checks for
+  root_cause: string // the fixed wording for a failed rule
+  impact: string
+  next_step: string
+  whole_file: boolean // skipped as a whole because the file was stopped: no counts
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

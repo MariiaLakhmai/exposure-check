@@ -3,7 +3,9 @@
 from collections import Counter
 from dataclasses import dataclass, replace
 
-from .rules import DESCRIPTIONS, RULES
+from .rules import DESCRIPTIONS, PASSED_TEXT, RULES
+from .spec import REQUIRED_FIELDS
+from .wording import WORDING
 
 PASSED = "Passed"
 FAILED = "Failed"
@@ -77,6 +79,13 @@ class RuleSummary:
     counts: dict[str, int]
     messages: list[str]
     description: str
+    fields: list[str]  # the fields that failed, by the first row each fails in
+    passed_text: str  # a short sentence for the screen when the rule passed
+    required_columns: list[str]  # SF01 only: the columns it checks for
+    root_cause: str  # the fixed wording for the rule, for the screen
+    impact: str
+    next_step: str
+    whole_file: bool  # skipped as a whole (the file was stopped): no row numbers, so no counts
 
 
 def summarise(results: list[Result]) -> list[RuleSummary]:
@@ -93,6 +102,11 @@ def summarise(results: list[Result]) -> list[RuleSummary]:
         messages = list(
             dict.fromkeys(r.message for r in mine if r.result in (FAILED, NOT_RUN))
         )
+        by_row = sorted(
+            (r for r in mine if r.result == FAILED and r.field),
+            key=lambda r: (r.row is None, r.row or 0),
+        )
+        failed_fields = list(dict.fromkeys(r.field for r in by_row))
         summaries.append(
             RuleSummary(
                 rule_id,
@@ -102,6 +116,13 @@ def summarise(results: list[Result]) -> list[RuleSummary]:
                 {s: counts[s] for s in (FAILED, NOT_RUN, NOT_APPLICABLE, PASSED)},
                 messages,
                 DESCRIPTIONS[rule_id],
+                failed_fields,
+                PASSED_TEXT[rule_id].format(required=len(REQUIRED_FIELDS)),
+                list(REQUIRED_FIELDS) if rule_id == "SF01" else [],
+                WORDING[rule_id].root_cause,
+                WORDING[rule_id].impact,
+                WORDING[rule_id].next_step,
+                overall == NOT_RUN and all(r.row is None for r in mine),
             )
         )
     return summaries

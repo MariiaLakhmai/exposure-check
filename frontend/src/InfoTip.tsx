@@ -1,10 +1,10 @@
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 const WIDTH = 320 // matches .tip in styles.css
 
 // An "i" button. The text shows while the mouse is over it, or after a click
 // until the user clicks the icon again, clicks elsewhere or presses Escape.
-export function InfoTip({ label, text }: { label: string; text: string }) {
+export function InfoTip({ label, text }: { label: string; text: ReactNode }) {
   const [hovered, setHovered] = useState(false)
   const [clicked, setClicked] = useState(false)
   const [position, setPosition] = useState<CSSProperties>({})

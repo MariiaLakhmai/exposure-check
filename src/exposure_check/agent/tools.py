@@ -16,6 +16,18 @@ from ..results import FAILED, NOT_RUN, Result, summarise
 from ..rules import DESCRIPTIONS, RULES
 from .report_facts import patterns, top_issues, verdict
 
+# Added to the check-results summary for the screen. The agent's tool does not return them.
+SCREEN_ONLY = (
+    "description",
+    "fields",
+    "passed_text",
+    "required_columns",
+    "root_cause",
+    "impact",
+    "next_step",
+    "whole_file",
+)
+
 MAX_LINES = 100  # most lines one tool call lists; the counts always cover all of them
 
 NO_INPUT = {"type": "object", "properties": {}, "additionalProperties": False}
@@ -138,7 +150,7 @@ def summary(oed_file: OedFile, results: list[Result]) -> dict:
             "failed_findings": len(failed),
             "rows_with_a_failure": len({r.row for r in failed if r.row is not None}),
         },
-        "rules": [{k: v for k, v in asdict(r).items() if k != "description"} for r in rules],
+        "rules": [{k: v for k, v in asdict(r).items() if k not in SCREEN_ONLY} for r in rules],
     }
 
 

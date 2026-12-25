@@ -23,6 +23,7 @@ def test_report_is_written_without_being_asked_for(app, client, file_name):
         "get_top_issues",
         "get_patterns",
         "get_verdict",
+        "get_summary",  # code asks for it when it writes the Summary
     ]
     assert all(c["output"] for c in entry.tool_calls)
     assert entry.created_at

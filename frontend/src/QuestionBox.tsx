@@ -44,7 +44,7 @@ export function QuestionBox({ oedSetId }: { oedSetId: number }) {
           disabled={busy}
           onChange={(e) => setQuestion(e.target.value)}
         />
-        <button disabled={busy || !question.trim()}>{busy ? 'Asking…' : 'Ask'}</button>
+        <button className="primary" disabled={busy || !question.trim()}>{busy ? 'Asking…' : 'Ask'}</button>
       </form>
       {error && (
         <p className="error" role="alert">

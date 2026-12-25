@@ -123,7 +123,7 @@ test('choosing a file shows its saved results and report, and runs nothing again
   await expect(dialog(page)).toHaveCount(0)
   await expect(page.getByTestId('file-name')).toHaveText('loc_row_errors.csv')
   await expect(page.getByTestId('rule-SF04')).toBeVisible()
-  await expect(page.getByRole('region', { name: 'AI report' })).toContainText('Top issues')
+  await expect(page.getByRole('region', { name: 'AI report' })).toContainText('Main root causes')
   await expect(page.getByRole('note').filter({ hasText: 'was not run again' })).toContainText('UTC')
   await expect(page.getByLabel('Your question')).toHaveCount(0) // no questions on a history entry
   await expect(page.getByRole('link', { name: 'Export CSV' })).toBeVisible()

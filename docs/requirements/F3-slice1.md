@@ -77,7 +77,7 @@ The backend runs the checks, stores check results, calls the agent and serves th
 | GET /samples | List the synthetic sample files |
 | POST /oed-sets | Upload a file or choose a sample; run the checks; return the oed_set_id. The report is then written in the background, after the reply |
 | GET /oed-sets | List the Checks & Reports History for the sidebar, newest first: each OED set with its upload time (UTC) and its files (file type, name, row count). Only sets whose latest report attempt is ready and with saved check results for at least one file are listed, and only those files. It reads what is saved: it runs no checks and does not call the agent |
-| GET /oed-sets/{oed_set_id}/check-results | Check results by rule: one line per rule with result, severity, counts and message |
+| GET /oed-sets/{oed_set_id}/check-results | Check results by rule: one line per rule with result, severity, counts and message. For the screen it also has the fields that failed, a short sentence for a rule that passed, the required columns (SF01 only) and the fixed wording per rule (section 10). The agent's tools do not return these |
 | GET /oed-sets/{oed_set_id}/check-results/{rule_id} | Affected rows for one rule |
 | GET /oed-sets/{oed_set_id}/check-results.csv | Download one CSV file: the AI report first, then a blank row, then the check results (section 5) |
 | GET /oed-sets/{oed_set_id}/report | The AI report: pending (not ready yet), ready, or failed with the reason |
@@ -96,29 +96,36 @@ Accessed through SQLAlchemy, so it can be switched to PostgreSQL by changing one
 | agent_report | agent_report_id, oed_set_id, status (ready or failed), report, failure_reason, tool_calls (each with inputs and outputs: the record of what the report was based on), model, time |
 
 ## 9. Frontend Elements
-[UI Prototype:](https://github.com/MariiaLakhmai/exposure-check/blob/main/docs/requirements/F3-exposure-check-UI.png)
+[UI prototype](F3-exposure-check-UI.png): a design mockup. The AI text in it is an example, not real output.
 
-- **File picker** for sample files.
-- **File upload button.**
-- **Check results:** one line per rule in the specified format (see the [check results format](#5-check-results-code) above).
-- **Expand/Collapse** to view the identified issue details per rule.
-- **AI report** ([format](#report-format)). It has three parts: Top issues, Patterns and Verdict.
-  - **Top issues:** up to 5 failed rules, most serious first: Blocking, then Error, then Warning. Within a severity, the rule affecting the most rows comes first, then the order the rules run. Each issue has:
-    - **What:** rule ID and name, the fields and rows affected, and an example value.
-    - **Possible root cause:** fixed wording per rule, plus AI insights.
-    - **Possible impact:** fixed wording per rule, plus AI insights.
-    - **Next:** fixed recommendations per rule, plus AI insights.
-  - **Patterns:** rows that fail more than one rule, fields that fail more than one rule, and a rule that fails in 3 or more different fields. "None" if there are none.
-  - **Verdict:** whether the file can be used for modelling: "Yes.", "Not yet." or "No." (see the [verdict rules](#verdict-rule) below).
+The idea: the **Check results** (left) say everything about one rule. The **AI report** (right) is about the whole file and does not repeat the list of rules.
+
+- **File picker** for sample files, and **Upload Location CSV** button.
+- **Check results:** one line per rule: ID and name, severity and result, and a second line. Rules are in two groups that open and close, **File checks** (FL rules) and **Field checks** (SF rules). A new rule appears in its group by the start of its ID.
+  - **Totals** next to each group name always count the whole group, whatever the filter or search: "N failed, N passed", plus ", N not run" or ", N N/A" only when there are some.
+  - **Counts:** only field checks show Failed, Not run, N/A and Passed counts. File checks show none. An "i" next to "Check results" explains the four results.
+  - **Second line:** for a failed field check, the fields that failed; for a failed file check, the rule's message (the first one, and "+N more"); for a rule that passed, a short sentence; for a rule that did not run, "Blocked by SF04 (Wrong data type)"; for a rule with nothing to check, "Nothing to check in this file" (grey, not green).
+  - **Filters:** All, Failed and Passed always show. **Not run** and **N/A** show only when some rule has that result. A search finds a rule or a field.
+  - **N/A** is how the screen shows "Not applicable". The saved data and the CSV keep the full words.
+  - **Opened rule** (click a rule; nothing is open to start with). In this order: **What it checks**; for SF01 the required columns; the **affected rows** (Row number, Field name, Value in file, Result, Message; failed rows first, then rows that did not run); then, for a failed rule, **Possible root cause**, **Possible impact** and **Next** side by side. Each shows the fixed wording for the rule (section 10) straight away. Under it, in a purple box, "AI insight:" with the AI's sentence from the saved report. Only the rules in the report's top 5 issues have one; other rules show no box. While the report is being written the box says "Writing AI insight…". If the report fails, only the fixed wording shows.
+  - Failed is red, Passed green, Not run and N/A grey. All severities have the same text colour.
+- **AI report** ([format](#report-format)), for the whole file, in this order:
+  - **Verdict box:** "Can this file be used for modelling?", the answer (Yes, Not yet or No, with its own colours), and the lines "Biggest blocker" and "Checks not run", which always show, even when they say "None".
+  - **Main root causes, Overall impact and Next steps** (numbered). Each has a purple "Written by AI" label. Each point has a button for each failed rule it is based on. A button opens that rule on the left, and clears any filter, search or closed group that hides it.
+  - **Patterns:** a table with "Repeated problem" and "Where", each saved line split at its colon.
+  - In mock mode the first line says it is a mock, and each summary point and each AI insight says it was not written by AI.
+  - A report saved before the Summary existed shows the verdict and the patterns only, with no warning.
+  - If the report cannot be laid out (format problems), it is shown as plain text with the warning.
 - **Checks & Reports History sidebar:** closed by default. A ☰ button next to the title opens it.
   - Lists previously run checks and reports.
   - Selecting a run shows its checks and report details.
-- **Question box:** the user asks about the results and the agent answers.
-- **CSV export:** the checks and reports shown on the screen.
-- **Accessibility:** status colours always come with a text label (Failed, Warning, Not run, Passed). Text meets WCAG AA contrast.
+- **Question box:** below the AI report. The user asks about the results and the agent answers.
+- **CSV export:** the checks and reports shown on the screen (the report includes the Summary).
+- **Phone width (375 px):** no sideways scrolling. Each rule and each affected row is stacked: name and result first, then severity and counts.
+- **Accessibility:** status colours always come with a text label (Failed, Warning, Not run, Passed, N/A). Text meets WCAG AA contrast.
 
 ## 10. AI workflow and AI agent
-- **AI workflow (the report):** code fixes the order of the steps, and AI is used at one set step. This is the path from upload to saved report. The AI writes only the "AI insight" sentences. In that step Claude can also call the tools in a loop, but code controls the steps around it, so the report is still an AI workflow.
+- **AI workflow (the report):** code fixes the order of the steps, and AI is used at one set step. This is the path from upload to saved report. The AI writes only the "AI insight" sentences and the Summary of the whole file, in one request. In that step Claude can also call the tools in a loop, but code controls the steps around it, so the report is still an AI workflow.
 - **AI agent (the questions):** Claude decides which tool to call next, in a loop, until it can answer. This is the question box.
 - Uses Claude only. One setting in `.env`, `AI_MODE`, decides how the agent reaches Claude:
 
@@ -132,7 +139,7 @@ Accessed through SQLAlchemy, so it can be switched to PostgreSQL by changing one
 - `ANTHROPIC_API_KEY` must not be set in `pro` mode, or the SDK would bill the API instead.
 - The agent can use only its own read-only tools: no files, Terminal or web.
 - It works only through tools: code functions that read the check results (the check_results table) and the rule definitions in section 3.
-- Report: three parts, Top issues, Patterns and Verdict, in the format below.
+- Report: four parts, Top issues, Patterns, Summary and Verdict, in the format below.
 - It never calculates, fixes or guesses a value. Every number comes from a tool result.
 
 ### Tools
@@ -140,7 +147,7 @@ All tools are read-only. They read the check results (the check_results table) a
 
 | Tool | Returns | Input | Used by |
 |---|---|---|---|
-| get_summary | The file checked. For every rule: its ID, name, overall result, severity, counts and messages. Also the totals for the whole file | None | Claude |
+| get_summary | The file checked. For every rule: its ID, name, overall result, severity, counts and messages. Also the totals for the whole file | None | Report code (to check the Summary) and Claude |
 | get_failures_by_field | For each field with failures: how many, from which rules and in which rows, most failures first. Also the rows with more than one failure | None | Claude |
 | get_failed_rows | The rows one rule failed, with field, value and message, and the rows it could not run on, with the rule that blocked it | rule_id | Claude |
 | get_top_issues | The failed rules, most serious first, up to 5. For each: what failed (fields, rows, an example), up to 3 example values and the fixed wording | None | Report code and Claude |
@@ -152,7 +159,7 @@ All tools are read-only. They read the check results (the check_results table) a
 The report is written automatically after the checks finish. 
 
 ### Report format
-The report has three parts. Their headings are on their own lines, in this order: **Top issues**, **Patterns**, **Verdict**. Code writes the headings, the What lines, the fixed wording, Patterns and Verdict. The AI writes only the "AI insight" sentences.
+The report has four parts. Their headings are on their own lines, in this order: **Top issues**, **Patterns**, **Summary**, **Verdict**. Code writes the headings, the What lines, the fixed wording, Patterns and Verdict. The AI writes only the "AI insight" sentences and the points of the Summary. On the screen, Top issues is shown in the opened rule on the left (the fixed wording and the AI insights), and Patterns, Summary and Verdict on the right.
 
 **Top issues:** up to 5 failed rules, most serious first: Blocking, then Error, then Warning; within a severity the rule affecting the most rows, then the order the rules run. Each issue has:
 - **What:** rule ID and name, the fields and rows affected, and an example value.
@@ -164,9 +171,17 @@ Each of the last three has two parts. First the fixed wording for the rule (tabl
 
 **Patterns:** written by code. Rows that fail more than one rule, fields that fail more than one rule, and a rule that fails in 3 or more different fields. "None" if there are none.
 
+**Summary:** the whole file in three parts, each starting on its own line: "Main root causes:", "Overall impact:" and "Next steps:". Each part has up to 3 points, each starting with "- ". A point covers the whole file (not one rule) and is one or two short sentences that say exactly what is wrong, naming the field, row and value as the tools gave them. A point ends with the IDs of the failed rules it is based on, in square brackets, for example `[SF04, SF08]`. The brackets contain rule IDs only, with no names; this is the one place a rule ID has no name. The AI writes the points in the same request as the insights. Code checks them:
+- a point must end with rule IDs, and every rule it names must exist and have failed;
+- a part has at most 3 points;
+- a part says "None" only when no rule failed. If no rule failed, code writes "None" under each part;
+- if the AI leaves a part out, code writes "(missing)" and the format check warns, as for insights.
+
+Reports saved before the Summary existed have no Summary heading. They are still shown, with no warning, without these three parts.
+
 **Verdict:** written by code, in three lines: "Yes.", "Not yet." or "No."; the biggest blocker; and one line on the checks not run ("Checks not run: None." if all ran).
 
-In mock mode the first line says the report is a mock, and every AI insight reads "AI insight (mock): not written, no AI was used."
+In mock mode the first line says the report is a mock, every AI insight reads "AI insight (mock): not written, no AI was used.", and every Summary point reads "AI summary (mock): not written, no AI was used." The saved report and the CSV keep "(mock)". The screen leaves it out of the label and shows "AI insight: not written, no AI was used."
 
 ### Verdict rule
 Decided by code, never by the AI:
@@ -175,7 +190,7 @@ Decided by code, never by the AI:
 3. **Yes** otherwise: nothing failed, or only the Warning rule (FL05) did. The biggest blocker is "None". This means the file passed the checks. It does not mean the data is correct.
 
 ### Fixed wording per rule
-Added by code under Possible root cause, Possible impact and Next. It contains no values from the uploaded file. The only digit in it is the 8 in "UTF-8", which reaches the report through the top issues tool, so the number check accepts it.
+Added by code under Possible root cause, Possible impact and Next, in the report and in every failed rule on the screen. It contains no values from the uploaded file. The only digit in it is the 8 in "UTF-8", which reaches the report through the top issues tool, so the number check accepts it.
 
 | Rule | Possible root cause | Possible impact | Next |
 |---|---|---|---|
@@ -194,7 +209,7 @@ Added by code under Possible root cause, Possible impact and Next. It contains n
 The question box sends the user's question to the agent. No steps are fixed in advance: Claude decides which tool to call next, reads the result and repeats until it can answer.
 
 ### Limits
-- Claude can take at most 20 turns for one reply in `pro` and `api` mode. This applies to the report insights and to each question.
+- Claude can take at most 20 turns for one reply in `pro` and `api` mode. This applies to the report (insights and Summary) and to each question.
 - In `pro` mode a reply must finish within 300 seconds.
 - When a limit is reached, the reply fails and no part of it is used. For the report, the attempt is saved as failed with the reason, and the screen shows "The report could not be generated", the reason and a "Try again" button. For a question, the screen says why and keeps the question in the box. Nothing is stored.
 - In `api` mode the reason for the turn limit is "Claude used too many steps without finishing." For the time limit in `pro` mode it is "Claude took too long to reply. Try again."

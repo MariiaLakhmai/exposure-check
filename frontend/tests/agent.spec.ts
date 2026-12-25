@@ -55,9 +55,9 @@ test('warns when the report does not follow the required format', async ({ page 
   expect(violations).toEqual([])
 })
 
-test('the report has the three parts, and no format warning', async ({ page }) => {
+test('the report has the verdict, summary and patterns, and no format warning', async ({ page }) => {
   await checkSample(page, 'loc_row_errors.csv')
-  for (const heading of ['Top issues', 'Patterns', 'Verdict', 'Possible root cause', 'AI insight (mock)']) {
+  for (const heading of ['Can this file be used for modelling?', 'Main root causes', 'Overall impact', 'Next steps', 'Patterns']) {
     await expect(report(page)).toContainText(heading)
   }
   await expect(report(page)).toContainText('Not yet')

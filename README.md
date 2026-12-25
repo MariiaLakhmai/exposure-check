@@ -22,7 +22,7 @@ This tool checks every row against fixed rules and reports every result, so user
 
 1. Process exposure files.
 2. Code checks the file as per business rules.
-3. Code builds the report facts, patterns and verdict. AI adds insights to each top issue: possible root cause, possible impact and next step.
+3. Code builds the report facts, patterns and verdict. AI adds insights to each top issue (possible root cause, possible impact and next step) and writes a short summary of the whole file: main root causes, overall impact and next steps. Each point names the failed rules it is based on, and code checks that they failed.
 4. The user asks questions about the results. The agent answers by calling the same code tools. Every answer gives the rule ID, the rule's output (what is wrong, in which rows, how many) and why, based on the rule's definition. If the results can't answer a question, it says so.
 
 ![Diagram: what it does](docs/requirements/F3_slice1_workflow.svg)
@@ -61,7 +61,7 @@ flowchart TB
 | **Data** | What the user uploads, and what is kept | File intake, file hash, SQLite database (submissions, files, check results, agent reports) |
 | **Context** | What the system knows about the domain | Rule definitions, OED specification and code lists, report and answer formats |
 | **Execution** | Code that does the exact work | FastAPI backend, custom file reader, rules engine, report builder, tools the agent can call |
-| **Intelligence** | AI that investigates and explains | AI workflow step that adds insights to the report, and AI agent that answers questions |
+| **Intelligence** | AI that investigates and explains | AI workflow step that adds insights and a summary to the report, and AI agent that answers questions |
 | **Interface** | How the user works with it | React frontend: upload, report, question box and export |
 | **Governance** (across all) | What is checked and kept | Output checks that show warnings and do not block the report (every figure traced to a tool result, report format checked), the tool calls behind each report are saved, questions and answers are not stored, no secrets in the code |
 
@@ -69,7 +69,7 @@ How a request flows:
 
 - A file arrives in the **Data layer**.
 - The **Execution layer** reads it, runs the rules and builds the report, using definitions from the **Context layer**. Code assembles the facts, patterns and verdict in a format set by the **Context layer**.
-- The **Intelligence layer** adds insights to each top issue, and can call **Execution** tools. Questions go to the AI agent, which calls tools until it can answer.
+- The **Intelligence layer** adds insights to each top issue and writes the summary of the whole file, and can call **Execution** tools. Questions go to the AI agent, which calls tools until it can answer.
 - **Governance** checks the output (every figure cited, format followed) before the **Interface** shows it. A problem shows as a warning and does not block the report. Refusals are an instruction to the AI, not a code check.
 - The tool calls behind each report are saved. Questions and answers are not stored.
 
