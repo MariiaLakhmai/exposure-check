@@ -1,6 +1,6 @@
 # Exposure Check
 
-A data-quality checker for insurance exposure files in the Open Exposure Data (OED) format, with an AI workflow that adds insights to the report and an AI workflow and an AI agent that answers questions about the results.
+A data-quality checker for insurance exposure files in the Open Exposure Data (OED) format, with an AI workflow that adds insights, identifies possible root causes and suggests next steps, and an AI agent that answers questions about the results.
 
 A personal project, built on my own time with synthetic data, to show how I design and build AI agents that work alongside rule-based code.
 
