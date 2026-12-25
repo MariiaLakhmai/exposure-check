@@ -1,4 +1,4 @@
-# F3 slice 1: checks, AI workflow, AI agent and web app for the Location file
+# F3 slice 1 - Requirements: checks, AI workflow, AI agent and web app for the Location file
 
 Version: 1.0 (draft)
 
@@ -47,7 +47,7 @@ This is not one of the 10 checks and gives no result. It works out which OED fil
 - The checks are code. The AI agent never runs a check or calculates a figure.
 - Code decides the order of the steps. AI is used in two places only: to write the report insights (AI workflow) and to answer questions (AI agent).
 
-## 5. Check results (code)
+## 5. Check results 
 The checks return the check results, one row per rule, field and row, with these columns:
 
 | Column | Example |
@@ -96,6 +96,8 @@ Accessed through SQLAlchemy, so it can be switched to PostgreSQL by changing one
 | agent_report | agent_report_id, oed_set_id, status (ready or failed), report, failure_reason, tool_calls (each with inputs and outputs: the record of what the report was based on), model, time |
 
 ## 9. Frontend Elements
+[UI prototype](F3-exposure-check-UI.png): a design mockup. The AI text in it is an example, not real output.
+
 The idea: the **Check results** (left) say everything about one rule. The **AI report** (right) is about the whole file and does not repeat the list of rules.
 
 - **File picker** for sample files, and **Upload Location CSV** button.
