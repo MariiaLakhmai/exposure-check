@@ -1,4 +1,4 @@
-# F3 slice 1: checks, AI workflow, AI agent and web app for the Location file
+# F3 slice 1 - Requirements: checks, AI workflow, AI agent and web app for the Location file
 
 Version: 1.0 (draft)
 
@@ -96,7 +96,7 @@ Accessed through SQLAlchemy, so it can be switched to PostgreSQL by changing one
 | agent_report | agent_report_id, oed_set_id, status (ready or failed), report, failure_reason, tool_calls (each with inputs and outputs: the record of what the report was based on), model, time |
 
 ## 9. Frontend Elements
-docs/requirements/F3-exposure-check-UI.png
+[UI Prototype:](https://github.com/MariiaLakhmai/exposure-check/blob/main/docs/requirements/F3-exposure-check-UI.png)
 
 - **File picker** for sample files.
 - **File upload button.**
